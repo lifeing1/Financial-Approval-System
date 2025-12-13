@@ -75,8 +75,8 @@
             <n-button @click="handleSaveDraft">
               保存草稿
             </n-button>
-            <n-button @click="handleReset">
-              重置
+            <n-button @click="handleExit">
+              退出
             </n-button>
           </n-space>
         </n-form-item>
@@ -86,8 +86,8 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, reactive, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { 
   NCard,
   NForm,
@@ -101,9 +101,10 @@ import {
   useMessage, 
   useDialog 
 } from 'naive-ui'
-import { saveDraft, submitApply } from '@/api/pettyCash'
+import { saveDraft, submitApply, getDetail } from '@/api/pettyCash'
 
 const router = useRouter()
+const route = useRoute()
 const message = useMessage()
 const dialog = useDialog()
 
@@ -132,16 +133,51 @@ const rules = {
   }
 }
 
+onMounted(async () => {
+  // 检查是否有ID参数，如果有则加载草稿数据
+  const id = route.query.id
+  if (id) {
+    try {
+      const res = await getDetail(id)
+      const data = res.data
+      
+      // 填充表单数据
+      formData.reason = data.reason
+      formData.amount = data.amount
+      formData.usePeriod = data.usePeriod
+      formData.repaymentPlan = data.repaymentPlan
+      formData.remark = data.remark
+      
+      // 设置草稿ID
+      draftId.value = data.id
+    } catch (error) {
+      console.error('加载草稿失败：', error)
+      message.error('加载草稿失败：' + (error.message || '请稍后重试'))
+    }
+  }
+})
+
 const handleSaveDraft = async () => {
   try {
-    const data = {
-      id: draftId.value,
-      ...formData
-    }
+    // 显示加载提示
+    const loadingMsg = message.loading('正在保存草稿...', { duration: 0 });
     
-    const res = await saveDraft(data)
-    draftId.value = res.data
-    message.success('保存成功')
+    try {
+      const data = {
+        id: draftId.value,
+        ...formData
+      }
+      
+      const res = await saveDraft(data)
+      draftId.value = res.data
+      loadingMsg.destroy(); // 销毁加载提示
+      message.success('保存成功')
+      // 保存成功后返回我的申请列表
+      router.push('/petty-cash/my')
+    } catch (error) {
+      loadingMsg.destroy(); // 销毁加载提示
+      throw error;
+    }
   } catch (error) {
     console.error('保存失败：', error)
     message.error('保存失败，请稍后重试')
@@ -181,16 +217,18 @@ const handleSubmit = async () => {
   }
 }
 
-const handleReset = () => {
-  formRef.value?.restoreValidation()
-  Object.assign(formData, {
-    reason: '',
-    amount: null,
-    usePeriod: '',
-    repaymentPlan: '',
-    remark: ''
+const handleExit = () => {
+  // 确认是否退出
+  dialog.warning({
+    title: '确认退出',
+    content: '确定要退出编辑页面吗？未保存的数据将会丢失。',
+    positiveText: '确定',
+    negativeText: '取消',
+    onPositiveClick: () => {
+      // 返回我的申请列表
+      router.push('/petty-cash/my')
+    }
   })
-  draftId.value = null
 }
 </script>
 
