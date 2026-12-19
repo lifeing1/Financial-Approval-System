@@ -4,84 +4,9 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="1b6317ae-e5a0-4c9d-9851-aa8f2ead94ea" name="更改" comment=".gitignore文件上传">
-      <change afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
+    <list default="true" id="1b6317ae-e5a0-4c9d-9851-aa8f2ead94ea" name="更改" comment="草稿的相关问题">
+      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/backend/pom.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/src/main/java/com/approval/controller/FileController.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/com/approval/controller/FileController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/src/main/java/com/approval/dto/TripExpenseDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/com/approval/dto/TripExpenseDTO.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/src/main/java/com/approval/entity/TripExpense.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/com/approval/entity/TripExpense.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/src/main/java/com/approval/service/impl/BusinessTripServiceImpl.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/com/approval/service/impl/BusinessTripServiceImpl.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/src/main/java/com/approval/service/impl/PettyCashServiceImpl.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/com/approval/service/impl/PettyCashServiceImpl.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/src/main/resources/application.yml" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/resources/application.yml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/application.yml" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/application.yml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/ApprovalSystemApplication.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/ApprovalSystemApplication.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/common/exception/BusinessException.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/common/exception/BusinessException.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/common/exception/GlobalExceptionHandler.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/common/exception/GlobalExceptionHandler.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/common/result/Result.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/common/result/Result.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/config/FlowableConfig.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/config/FlowableConfig.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/config/Knife4jConfig.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/config/Knife4jConfig.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/config/MybatisPlusConfig.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/config/MybatisPlusConfig.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/config/SaTokenConfig.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/config/SaTokenConfig.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/controller/AuthController.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/controller/AuthController.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/controller/BusinessTripController.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/controller/BusinessTripController.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/controller/FileController.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/controller/FileController.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/controller/PettyCashController.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/controller/PettyCashController.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/controller/StatisticsController.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/controller/StatisticsController.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/controller/WorkflowController.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/controller/WorkflowController.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/dto/BusinessTripDTO.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/dto/BusinessTripDTO.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/dto/ChangePasswordDTO.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/dto/ChangePasswordDTO.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/dto/LoginDTO.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/dto/LoginDTO.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/dto/PettyCashDTO.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/dto/PettyCashDTO.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/dto/ProcessDefinitionDTO.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/dto/ProcessDefinitionDTO.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/dto/ProcessDeployRequest.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/dto/ProcessDeployRequest.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/dto/ProcessNodeDTO.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/dto/ProcessNodeDTO.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/dto/TripExpenseDTO.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/dto/TripExpenseDTO.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/ApprovalOpinion.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/ApprovalOpinion.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/Attachment.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/Attachment.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/BusinessTrip.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/BusinessTrip.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/PettyCash.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/PettyCash.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/ProcessDefinitionInfo.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/ProcessDefinitionInfo.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/ProcessNode.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/ProcessNode.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/SysDept.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/SysDept.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/SysMenu.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/SysMenu.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/SysRole.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/SysRole.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/SysUser.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/SysUser.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/TripExpense.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/entity/TripExpense.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/mapper/AttachmentMapper.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/mapper/AttachmentMapper.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/mapper/BusinessTripMapper.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/mapper/BusinessTripMapper.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/mapper/PettyCashMapper.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/mapper/PettyCashMapper.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/mapper/ProcessDefinitionInfoMapper.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/mapper/ProcessDefinitionInfoMapper.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/mapper/ProcessNodeMapper.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/mapper/ProcessNodeMapper.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/mapper/SysDeptMapper.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/mapper/SysDeptMapper.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/mapper/SysUserMapper.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/mapper/SysUserMapper.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/mapper/TripExpenseMapper.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/mapper/TripExpenseMapper.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/service/AuthService.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/service/AuthService.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/service/BusinessTripService.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/service/BusinessTripService.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/service/FileService.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/service/FileService.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/service/PettyCashService.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/service/PettyCashService.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/service/StatisticsService.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/service/StatisticsService.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/service/WorkflowService.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/service/WorkflowService.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/service/impl/BusinessTripServiceImpl.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/service/impl/BusinessTripServiceImpl.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/service/impl/FileServiceImpl.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/service/impl/FileServiceImpl.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/service/impl/PettyCashServiceImpl.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/service/impl/PettyCashServiceImpl.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/service/impl/StatisticsServiceImpl.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/service/impl/StatisticsServiceImpl.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/service/impl/WorkflowServiceImpl.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/service/impl/WorkflowServiceImpl.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/CashStatisticsVO$DeptStatItem.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/CashStatisticsVO$DeptStatItem.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/CashStatisticsVO$MonthStatItem.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/CashStatisticsVO$MonthStatItem.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/CashStatisticsVO.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/CashStatisticsVO.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/MenuVO.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/MenuVO.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/TripStatisticsVO$DeptStatItem.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/TripStatisticsVO$DeptStatItem.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/TripStatisticsVO$MonthStatItem.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/TripStatisticsVO$MonthStatItem.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/TripStatisticsVO$UserStatItem.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/TripStatisticsVO$UserStatItem.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/TripStatisticsVO.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/TripStatisticsVO.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/UserInfoVO.class" beforeDir="false" afterPath="$PROJECT_DIR$/backend/target/classes/com/approval/vo/UserInfoVO.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/layouts/MainLayout.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/layouts/MainLayout.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/Dashboard.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/Dashboard.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/business-trip/Apply.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/business-trip/Apply.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/business-trip/MyList.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/business-trip/MyList.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/petty-cash/Apply.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/petty-cash/Apply.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/petty-cash/MyList.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/petty-cash/MyList.vue" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -120,7 +45,7 @@
     <option name="generalSettings">
       <MavenGeneralSettings>
         <option name="customMavenHome" value="/usr/local/apache-maven-3.9.11" />
-        <option name="localRepository" value="/usr/local/apache-maven-3.9.11/repository" />
+        <option name="localRepository" value="$MAVEN_REPOSITORY$" />
         <option name="mavenHomeTypeForPersistence" value="CUSTOM" />
         <option name="useMavenConfig" value="false" />
         <option name="userSettingsFile" value="/usr/local/apache-maven-3.9.11/conf/settings.xml" />
@@ -159,18 +84,32 @@
     "node.js.selected.package.eslint": "(autodetect)",
     "node.js.selected.package.tslint": "(autodetect)",
     "nodejs_package_manager_path": "npm",
-    "project.structure.last.edited": "项目",
+    "project.structure.last.edited": "模块",
     "project.structure.proportion": "0.15",
     "project.structure.side.proportion": "0.2",
-    "settings.editor.selected.configurable": "Qoder",
+    "settings.editor.selected.configurable": "MavenSettings",
     "ts.external.directory.path": "/Applications/IntelliJ IDEA.app/Contents/plugins/javascript-plugin/jsLanguageServicesImpl/external",
-    "vue.rearranger.settings.migration": "true"
+    "vue.rearranger.settings.migration": "true",
+    "应用程序.ApprovalSystemApplication.executor": "Debug"
   }
 }]]></component>
   <component name="ReactorSettings">
     <option name="notificationShown" value="true" />
   </component>
-  <component name="RunManager">
+  <component name="RunManager" selected="Spring Boot.ApprovalSystemApplication">
+    <configuration name="ApprovalSystemApplication" type="Application" factoryName="Application" temporary="true" nameIsGenerated="true">
+      <option name="MAIN_CLASS_NAME" value="com.approval.ApprovalSystemApplication" />
+      <module name="approval-system" />
+      <extension name="coverage">
+        <pattern>
+          <option name="PATTERN" value="com.approval.*" />
+          <option name="ENABLED" value="true" />
+        </pattern>
+      </extension>
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
     <configuration default="true" type="JetRunConfigurationType">
       <method v="2">
         <option name="Make" enabled="true" />
@@ -187,6 +126,11 @@
         <option name="Make" enabled="true" />
       </method>
     </configuration>
+    <recent_temporary>
+      <list>
+        <item itemvalue="应用程序.ApprovalSystemApplication" />
+      </list>
+    </recent_temporary>
   </component>
   <component name="SharedIndexes">
     <attachedChunks>
@@ -199,7 +143,6 @@
   <component name="TaskManager">
     <task active="true" id="Default" summary="默认任务">
       <changelist id="1b6317ae-e5a0-4c9d-9851-aa8f2ead94ea" name="更改" comment="" />
-      <changelist id="" name="不提交" comment="" />
       <created>1762926314749</created>
       <option name="number" value="Default" />
       <option name="presentableId" value="Default" />
@@ -231,6 +174,8 @@
       <workItem from="1763646891079" duration="2334000" />
       <workItem from="1763650610723" duration="404000" />
       <workItem from="1763706964869" duration="19723000" />
+      <workItem from="1797683277987" duration="2444000" />
+      <workItem from="1797691916358" duration="317000" />
     </task>
     <task id="LOCAL-00001" summary="优化不需要登录验证的路径">
       <option name="closed" value="true" />
@@ -301,5 +246,9 @@
     <MESSAGE value="优化不需要登录验证的路径" />
     <MESSAGE value=".gitignore文件上传" />
     <option name="LAST_COMMIT_MESSAGE" value=".gitignore文件上传" />
+  </component>
+  <component name="XSLT-Support.FileAssociations.UIState">
+    <expand />
+    <select />
   </component>
 </project>
