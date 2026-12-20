@@ -5,6 +5,7 @@ import com.approval.dto.ProcessDefinitionDTO;
 import com.approval.dto.ProcessDeployRequest;
 import com.approval.service.WorkflowService;
 import com.approval.vo.TaskVO;
+import com.approval.vo.WorkflowProgressVO;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -106,6 +107,16 @@ public class WorkflowController {
         return Result.success(workflowService.getProcessNodes(processKey));
     }
     
+    /**
+     * 查询申请的完整审批流程（含当前待办人）
+     */
+    @Operation(summary = "查询申请的完整审批流程")
+    @GetMapping("/progress")
+    public Result<WorkflowProgressVO> getProcessProgress(@RequestParam Long businessId,
+                                                          @RequestParam String businessType) {
+        return Result.success(workflowService.getProcessProgress(businessId, businessType));
+    }
+
     /**
      * 激活流程
      */

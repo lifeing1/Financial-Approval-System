@@ -20,18 +20,27 @@ import com.approval.mapper.SysDeptMapper;
 import com.approval.mapper.SysUserMapper;
 import com.approval.service.WorkflowService;
 import com.approval.vo.TaskVO;
+import com.approval.vo.WorkflowProgressVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.flowable.bpmn.converter.BpmnXMLConverter;
 import org.flowable.bpmn.model.BpmnModel;
+import org.flowable.bpmn.model.FlowElement;
+import org.flowable.bpmn.model.FlowNode;
+import org.flowable.bpmn.model.Process;
+import org.flowable.bpmn.model.SequenceFlow;
+import org.flowable.bpmn.model.StartEvent;
+import org.flowable.bpmn.model.UserTask;
 import org.flowable.engine.HistoryService;
 import org.flowable.engine.RepositoryService;
 import org.flowable.engine.RuntimeService;
 import org.flowable.engine.TaskService;
 import org.flowable.engine.repository.Deployment;
 import org.flowable.engine.repository.ProcessDefinition;
+import org.flowable.task.api.Task;
+import org.flowable.task.api.history.HistoricTaskInstance;
 import org.springframework.beans.BeanUtils;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -45,7 +54,12 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -1065,6 +1079,249 @@ public class WorkflowServiceImpl implements WorkflowService {
         return dto;
     }
     
+    @Override
+    public WorkflowProgressVO getProcessProgress(Long businessId, String businessType) {
+        WorkflowProgressVO vo = new WorkflowProgressVO();
+        vo.setBusinessId(businessId);
+        vo.setBusinessType(businessType);
+        vo.setDraft(false);
+
+        String processKey;
+        String processInstanceId;
+        Integer status;
+        String applyNo;
+
+        if ("petty_cash".equals(businessType)) {
+            processKey = "pettyCashProcess";
+            PettyCash cash = pettyCashMapper.selectById(businessId);
+            if (cash == null) {
+                return vo;
+            }
+            processInstanceId = cash.getProcessInstanceId();
+            status = cash.getStatus();
+            applyNo = cash.getApplyNo();
+        } else {
+            processKey = "businessTripProcess";
+            BusinessTrip trip = businessTripMapper.selectById(businessId);
+            if (trip == null) {
+                return vo;
+            }
+            processInstanceId = trip.getProcessInstanceId();
+            status = trip.getStatus();
+            applyNo = trip.getApplyNo();
+        }
+
+        vo.setApplyNo(applyNo);
+        vo.setStatus(status);
+        vo.setStatusText(getStatusText(status));
+        vo.setProcessKey(processKey);
+
+        // 流程名称（扩展信息表）
+        try {
+            ProcessDefinitionInfo defInfo = definitionInfoMapper.selectOne(
+                    new LambdaQueryWrapper<ProcessDefinitionInfo>()
+                            .eq(ProcessDefinitionInfo::getProcessKey, processKey)
+            );
+            if (defInfo != null) {
+                vo.setProcessName(defInfo.getProcessName());
+            }
+        } catch (Exception e) {
+            log.warn("获取流程名称失败: {}", processKey, e);
+        }
+
+        // 按 BPMN 顺序构建完整节点轨迹
+        List<WorkflowProgressVO.ProgressNode> nodes = new ArrayList<>();
+        List<UserTask> userTasks = getUserTasksInOrder(processKey);
+        for (int i = 0; i < userTasks.size(); i++) {
+            UserTask userTask = userTasks.get(i);
+            WorkflowProgressVO.ProgressNode node = new WorkflowProgressVO.ProgressNode();
+            node.setNodeKey(userTask.getId());
+            node.setNodeName(userTask.getName());
+            node.setNodeOrder(i);
+            node.setState("pending");
+            nodes.add(node);
+        }
+        vo.setNodes(nodes);
+
+        // 草稿尚未启动流程
+        if (!StringUtils.hasText(processInstanceId)) {
+            vo.setDraft(true);
+            return vo;
+        }
+        vo.setProcessInstanceId(processInstanceId);
+
+        // 当前活动任务（当前节点 + 当前待办人）
+        Task currentTask = null;
+        try {
+            List<Task> activeTasks = taskService.createTaskQuery()
+                    .processInstanceId(processInstanceId)
+                    .active()
+                    .list();
+            if (!activeTasks.isEmpty()) {
+                currentTask = activeTasks.get(0);
+            }
+        } catch (Exception e) {
+            log.warn("查询当前任务失败: {}", processInstanceId, e);
+        }
+
+        // 已完成的 Flowable 历史任务
+        List<HistoricTaskInstance> finishedTasks = new ArrayList<>();
+        try {
+            finishedTasks = historyService.createHistoricTaskInstanceQuery()
+                    .processInstanceId(processInstanceId)
+                    .finished()
+                    .orderByHistoricTaskInstanceEndTime().asc()
+                    .list();
+        } catch (Exception e) {
+            log.warn("查询历史任务失败: {}", processInstanceId, e);
+        }
+
+        // 审批意见（按 taskId 关联）
+        Map<String, ApprovalOpinion> opinionMap = new HashMap<>();
+        List<ApprovalOpinion> opinions = opinionMapper.selectList(
+                new LambdaQueryWrapper<ApprovalOpinion>()
+                        .eq(ApprovalOpinion::getBusinessId, businessId)
+                        .eq(ApprovalOpinion::getBusinessType, businessType)
+                        .orderByAsc(ApprovalOpinion::getCreateTime)
+        );
+        for (ApprovalOpinion opinion : opinions) {
+            if (StringUtils.hasText(opinion.getTaskId())) {
+                opinionMap.put(opinion.getTaskId(), opinion);
+            }
+        }
+
+        // 合并节点状态
+        for (WorkflowProgressVO.ProgressNode node : nodes) {
+            HistoricTaskInstance finishedTask = finishedTasks.stream()
+                    .filter(t -> node.getNodeKey().equals(t.getTaskDefinitionKey()))
+                    .findFirst()
+                    .orElse(null);
+
+            if (finishedTask != null) {
+                ApprovalOpinion opinion = opinionMap.get(finishedTask.getId());
+                node.setStartTime(toLocalDateTime(finishedTask.getStartTime()));
+                node.setEndTime(toLocalDateTime(finishedTask.getEndTime()));
+                node.setAssigneeId(finishedTask.getAssignee());
+                node.setAssigneeName(resolveUserName(finishedTask.getAssignee(),
+                        opinion == null ? null : opinion.getApproverName()));
+                if (opinion != null) {
+                    node.setAction(opinion.getAction());
+                    node.setOpinion(opinion.getOpinion());
+                    node.setState("REJECT".equalsIgnoreCase(opinion.getAction()) ? "rejected" : "done");
+                } else {
+                    node.setState("done");
+                }
+            } else if (currentTask != null && node.getNodeKey().equals(currentTask.getTaskDefinitionKey())) {
+                node.setState("current");
+                node.setAssigneeId(currentTask.getAssignee());
+                node.setAssigneeName(resolveUserName(currentTask.getAssignee(), null));
+                node.setStartTime(toLocalDateTime(currentTask.getCreateTime()));
+
+                vo.setCurrentNodeKey(node.getNodeKey());
+                vo.setCurrentNodeName(node.getNodeName());
+                vo.setCurrentAssigneeId(node.getAssigneeId());
+                vo.setCurrentAssigneeName(node.getAssigneeName());
+                vo.setCurrentTaskCreateTime(node.getStartTime());
+            }
+        }
+
+        // 驳回或流程结束后，未经过的节点标记为已跳过
+        boolean rejected = false;
+        for (WorkflowProgressVO.ProgressNode node : nodes) {
+            if ("rejected".equals(node.getState())) {
+                rejected = true;
+            } else if ("pending".equals(node.getState()) && (rejected || Integer.valueOf(2).equals(status))) {
+                node.setState("skipped");
+            }
+        }
+
+        return vo;
+    }
+
+    /**
+     * 从 BPMN 模型按流转顺序提取 userTask 节点
+     */
+    private List<UserTask> getUserTasksInOrder(String processKey) {
+        List<UserTask> result = new ArrayList<>();
+        try {
+            ProcessDefinition definition = repositoryService.createProcessDefinitionQuery()
+                    .processDefinitionKey(processKey)
+                    .latestVersion()
+                    .singleResult();
+            if (definition == null) {
+                return result;
+            }
+            BpmnModel bpmnModel = repositoryService.getBpmnModel(definition.getId());
+            if (bpmnModel == null || bpmnModel.getMainProcess() == null) {
+                return result;
+            }
+            StartEvent startEvent = bpmnModel.getMainProcess().getFlowElements().stream()
+                    .filter(element -> element instanceof StartEvent)
+                    .map(element -> (StartEvent) element)
+                    .findFirst()
+                    .orElse(null);
+            if (startEvent != null) {
+                collectUserTasks(startEvent, result, new HashSet<>());
+            }
+        } catch (Exception e) {
+            log.warn("解析流程节点失败: {}", processKey, e);
+        }
+        return result;
+    }
+
+    private void collectUserTasks(FlowNode node, List<UserTask> result, Set<String> visited) {
+        if (node == null || !visited.add(node.getId())) {
+            return;
+        }
+        if (node instanceof UserTask) {
+            result.add((UserTask) node);
+        }
+        for (SequenceFlow flow : node.getOutgoingFlows()) {
+            FlowElement target = flow.getTargetFlowElement();
+            if (target instanceof FlowNode) {
+                collectUserTasks((FlowNode) target, result, visited);
+            }
+        }
+    }
+
+    private LocalDateTime toLocalDateTime(Date date) {
+        return date == null ? null : date.toInstant()
+                .atZone(java.time.ZoneId.systemDefault())
+                .toLocalDateTime();
+    }
+
+    private String resolveUserName(String assigneeId, String fallbackName) {
+        if (StringUtils.hasText(fallbackName)) {
+            return fallbackName;
+        }
+        if (!StringUtils.hasText(assigneeId)) {
+            return "待分配";
+        }
+        try {
+            SysUser user = sysUserMapper.selectById(Long.valueOf(assigneeId));
+            if (user != null && StringUtils.hasText(user.getRealName())) {
+                return user.getRealName();
+            }
+        } catch (Exception e) {
+            log.warn("解析审批人姓名失败: {}", assigneeId);
+        }
+        return assigneeId;
+    }
+
+    private String getStatusText(Integer status) {
+        if (status == null) {
+            return "未知";
+        }
+        switch (status) {
+            case 0: return "草稿";
+            case 1: return "审批中";
+            case 2: return "已通过";
+            case 3: return "已驳回";
+            case 4: return "已撤回";
+            default: return "未知";
+        }
+    }
+
     private ProcessNodeDTO convertNodeToDTO(ProcessNode node) {
         ProcessNodeDTO dto = new ProcessNodeDTO();
         dto.setId(node.getId());

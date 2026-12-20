@@ -1,11 +1,9 @@
 <template>
   <div class="my-list">
-    <n-card title="我的申请">
-      <template #header-extra>
-        <n-button type="primary" @click="router.push('/business-trip/apply')">
-          新建申请
-        </n-button>
-      </template>
+    <page-header eyebrow="出差管理" title="我的申请" subtitle="管理您的出差申请与审批进度">
+      <n-button type="primary" @click="router.push('/business-trip/apply')">新建申请</n-button>
+    </page-header>
+    <n-card title="申请列表">
       
       <n-space vertical :size="16">
         <n-space>
@@ -142,90 +140,105 @@
       v-model:show="showApprovalHistoryModal"
       preset="card"
       title="审批流程"
-      style="width: 800px"
+      style="width: 760px; max-width: 94vw"
       :bordered="false"
     >
       <n-spin :show="approvalHistoryLoading">
-        <!-- 新的审批流程展示 -->
-        <div v-if="processNodes && processNodes.length > 0" class="process-flow-container">
-          <n-steps :current="currentStep" :status="stepStatus">
-            <n-step 
-              v-for="(node, index) in processNodes" 
-              :key="index"
-              :title="node.nodeName"
-              :description="getStepDescription(node, index)"
-            >
-              <template #icon>
-                <n-icon v-if="isNodeCompleted(index)">
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16">
-                    <circle cx="12" cy="12" r="10" fill="#18a058"/>
-                    <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" fill="#ffffff"/>
-                  </svg>
-                </n-icon>
-                <n-icon v-else-if="isNodeCurrent(index)">
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16">
-                    <circle cx="12" cy="12" r="10" fill="#2080f0"/>
-                    <polygon points="10,8 16,12 10,16" fill="#ffffff"/>
-                  </svg>
-                </n-icon>
-                <n-icon v-else>
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16">
-                    <circle cx="12" cy="12" r="10" fill="#ccc"/>
-                  </svg>
-                </n-icon>
-              </template>
-            </n-step>
-          </n-steps>
-          
-          <!-- 审批详情 -->
-          <div class="approval-details" v-if="approvalHistory && approvalHistory.length > 0">
-            <n-divider title-placement="left">审批详情</n-divider>
-            <n-timeline>
-              <n-timeline-item 
-                v-for="(item, index) in approvalHistory" 
-                :key="index"
-                :type="getTimelineType(item.action)"
-                :title="getActionLabel(item.action)"
-                :time="formatDateTime(item.createTime)"
-              >
-                <template #default>
-                  <n-text depth="3" style="font-size: 12px;">审批意见：{{ item.opinion || '无' }}</n-text>
-                </template>
-                <template #footer>
-                  <n-text depth="3" style="font-size: 12px;">审批人：{{ item.approverName }}</n-text>
-                </template>
-              </n-timeline-item>
-            </n-timeline>
+        <div v-if="progress && progress.businessId" class="progress-panel">
+          <div class="progress-summary">
+            <div class="progress-summary__head">
+              <div>
+                <div class="progress-summary__label">申请编号</div>
+                <div class="progress-summary__value">{{ progress.applyNo || '-' }}</div>
+              </div>
+              <n-tag :type="getStatusTag(progress.status).type" :bordered="false" size="large">
+                {{ progress.statusText || '未知' }}
+              </n-tag>
+            </div>
+            <div class="progress-summary__route">
+              {{ progress.processName || '审批流程' }}
+              <n-icon :component="ArrowForwardOutline" :size="13" />
+              共 {{ progress.nodes ? progress.nodes.length : 0 }} 个审批节点
+            </div>
           </div>
+
+          <div v-if="progress.status === 1 && progress.currentNodeName" class="current-holder">
+            <div class="current-holder__pulse"></div>
+            <div class="current-holder__icon"><n-icon :component="PersonOutline" :size="19" /></div>
+            <div class="current-holder__body">
+              <div class="current-holder__title">当前节点：{{ progress.currentNodeName }}</div>
+              <div class="current-holder__desc">
+                正在等待 <strong>{{ progress.currentAssigneeName || '待分配' }}</strong> 处理
+                <span v-if="progress.currentTaskCreateTime"> · {{ formatDateTime(progress.currentTaskCreateTime) }} 到达</span>
+              </div>
+            </div>
+            <n-tag type="info" size="small" :bordered="false">进行中</n-tag>
+          </div>
+
+          <div v-else-if="progress.status === 2" class="result-banner result-banner--success">
+            <n-icon :component="CheckmarkCircleOutline" :size="18" /> 审批已全部通过，流程结束
+          </div>
+          <div v-else-if="progress.status === 3" class="result-banner result-banner--error">
+            <n-icon :component="CloseCircleOutline" :size="18" /> 审批已被驳回，流程结束
+          </div>
+          <div v-else-if="progress.draft" class="result-banner result-banner--draft">
+            <n-icon :component="TimeOutline" :size="18" /> 草稿尚未提交，提交后开始审批
+          </div>
+
+          <div class="progress-section-title">审批轨迹</div>
+          <div v-if="progress.nodes && progress.nodes.length" class="flow-list">
+            <div
+              v-for="(node, index) in progress.nodes"
+              :key="node.nodeKey || index"
+              class="flow-node"
+              :class="'flow-node--' + node.state"
+            >
+              <div class="flow-node__rail">
+                <div class="flow-node__dot">
+                  <n-icon v-if="node.state === 'done'" :component="CheckmarkCircleOutline" :size="16" />
+                  <n-icon v-else-if="node.state === 'rejected'" :component="CloseCircleOutline" :size="16" />
+                  <n-icon v-else-if="node.state === 'current'" :component="TimeOutline" :size="16" />
+                  <span v-else class="flow-node__dot-plain"></span>
+                </div>
+                <div v-if="index < progress.nodes.length - 1" class="flow-node__line"></div>
+              </div>
+              <div class="flow-node__content">
+                <div class="flow-node__head">
+                  <span class="flow-node__name">{{ node.nodeName }}</span>
+                  <n-tag :type="nodeStateTag(node.state).type" size="small" :bordered="false">
+                    {{ nodeStateTag(node.state).label }}
+                  </n-tag>
+                </div>
+                <div class="flow-node__meta">
+                  <template v-if="node.state === 'done' || node.state === 'rejected'">
+                    <span>{{ node.assigneeName || '未知审批人' }}</span>
+                    <span v-if="node.endTime"> · {{ formatDateTime(node.endTime) }}</span>
+                  </template>
+                  <template v-else-if="node.state === 'current'">
+                    <span>待 {{ node.assigneeName || '待分配' }} 审批</span>
+                    <span v-if="node.startTime"> · {{ formatDateTime(node.startTime) }} 到达</span>
+                  </template>
+                  <span v-else-if="node.state === 'skipped'">该分支未经过</span>
+                  <span v-else>等待流转</span>
+                </div>
+                <div v-if="node.opinion" class="flow-node__opinion">
+                  <span class="flow-node__opinion-label">审批意见</span>{{ node.opinion }}
+                </div>
+              </div>
+            </div>
+          </div>
+          <n-empty v-else description="暂无流程节点" />
         </div>
-        
-        <!-- 原有的时间线展示（作为备选） -->
-        <n-timeline v-else-if="approvalHistory.length > 0">
-          <n-timeline-item 
-            v-for="(item, index) in approvalHistory" 
-            :key="index"
-            :type="getTimelineType(item.action)"
-            :title="getActionLabel(item.action)"
-            :time="formatDateTime(item.createTime)"
-          >
-            <template #default>
-              <n-text depth="3" style="font-size: 12px;">审批意见：{{ item.opinion || '无' }}</n-text>
-            </template>
-            <template #footer>
-              <n-text depth="3" style="font-size: 12px;">审批人：{{ item.approverName }} {{formatDateTime(item.createTime) }}</n-text>
-            </template>
-          </n-timeline-item>
-        </n-timeline>
-        <n-empty v-else description="暂无审批记录" />
+        <n-empty v-else description="暂无审批流程" />
       </n-spin>
-      
+
       <template #footer>
         <n-space justify="end">
           <n-button @click="showApprovalHistoryModal = false">关闭</n-button>
         </n-space>
       </template>
     </n-modal>
-    
+
     <!-- 附件预览弹窗 -->
     <n-modal
       v-model:show="showPreviewModal"
@@ -294,9 +307,16 @@ import {
   NStep,
   useMessage
 } from 'naive-ui'
-import { AttachOutline as AttachIcon } from '@vicons/ionicons5'
-import { getMyList, getDetail, getApprovalHistory } from '@/api/businessTrip'
-import { getProcessNodes } from '@/api/workflow'
+import {
+  AttachOutline as AttachIcon,
+  ArrowForwardOutline,
+  PersonOutline,
+  CheckmarkCircleOutline,
+  CloseCircleOutline,
+  TimeOutline
+} from '@vicons/ionicons5'
+import { getMyList, getDetail } from '@/api/businessTrip'
+import { getWorkflowProgress } from '@/api/workflow'
 
 const router = useRouter()
 const message = useMessage()
@@ -310,13 +330,10 @@ const detailData = ref(null)
 const showPreviewModal = ref(false)
 const previewFile = ref({ fileName: '', filePath: '' })
 
-// 审批历史相关
+// 审批流程相关
 const showApprovalHistoryModal = ref(false)
 const approvalHistoryLoading = ref(false)
-const approvalHistory = ref([])
-const processNodes = ref([]) // 流程节点信息
-const currentStep = ref(0) // 当前步骤
-const stepStatus = ref('process') // 步骤状态
+const progress = ref(null)
 
 const pagination = ref({
   page: 1,
@@ -429,62 +446,16 @@ const getStatusTag = (status) => {
   return map[status] || { type: 'default', label: '未知' }
 }
 
-// 获取时间线类型
-const getTimelineType = (action) => {
-  switch (action) {
-    case 'APPROVE':
-      return 'success'
-    case 'REJECT':
-      return 'error'
-    default:
-      return 'info'
+// 节点状态映射
+const nodeStateTag = (state) => {
+  const map = {
+    done: { type: 'success', label: '已通过' },
+    current: { type: 'info', label: '审批中' },
+    rejected: { type: 'error', label: '已驳回' },
+    skipped: { type: 'default', label: '未经过' },
+    pending: { type: 'default', label: '待审批' }
   }
-}
-
-// 获取操作标签
-const getActionLabel = (action) => {
-  switch (action) {
-    case 'APPROVE':
-      return '审批通过'
-    case 'REJECT':
-      return '审批驳回'
-    default:
-      return '提交申请'
-  }
-}
-
-// 获取步骤描述
-const getStepDescription = (node, index) => {
-  // 查找该节点的审批记录
-  const approvalRecord = approvalHistory.value.find(record => {
-    // 这里需要根据实际情况匹配节点和审批记录
-    // 简化处理：假设节点顺序和审批记录顺序一致
-    return approvalHistory.value.indexOf(record) === index
-  })
-  
-  if (approvalRecord) {
-    return `${approvalRecord.approverName} - ${formatDateTime(approvalRecord.createTime)}`
-  }
-  
-  if (isNodeCompleted(index)) {
-    return '已完成'
-  } else if (isNodeCurrent(index)) {
-    return '进行中'
-  } else {
-    return '待处理'
-  }
-}
-
-// 判断节点是否已完成
-const isNodeCompleted = (index) => {
-  // 简化处理：假设前几个节点已完成
-  return index < approvalHistory.value.length
-}
-
-// 判断节点是否为当前节点
-const isNodeCurrent = (index) => {
-  // 简化处理：假设当前节点是下一个未完成的节点
-  return index === approvalHistory.value.length
+  return map[state] || { type: 'default', label: '待审批' }
 }
 
 const columns = [
@@ -608,26 +579,18 @@ const handleView = async (id) => {
   }
 }
 
-// 显示审批历史
+// 显示审批流程
 const showApprovalHistory = async (id) => {
   try {
     showApprovalHistoryModal.value = true
     approvalHistoryLoading.value = true
-    
-    // 获取审批历史记录
-    const historyRes = await getApprovalHistory(id)
-    approvalHistory.value = historyRes.data
-    
-    // 获取流程节点信息
-    const nodesRes = await getProcessNodes('businessTripProcess')
-    processNodes.value = nodesRes.data
-    
-    // 计算当前步骤
-    currentStep.value = approvalHistory.value.length
-    stepStatus.value = detailData.value && detailData.value.status === 3 ? 'error' : 'process'
+    progress.value = null
+
+    const res = await getWorkflowProgress(id, 'business_trip')
+    progress.value = res.data
   } catch (error) {
-    console.error('获取审批历史失败：', error)
-    message.error('获取审批历史失败')
+    console.error('获取审批流程失败：', error)
+    message.error('获取审批流程失败')
   } finally {
     approvalHistoryLoading.value = false
   }
@@ -681,11 +644,210 @@ onMounted(() => {
   max-width: 1400px;
 }
 
-.process-flow-container {
-  padding: 20px 0;
+.progress-panel {
+  padding: 4px 0;
 }
-
-.approval-details {
-  margin-top: 30px;
+.progress-summary {
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border-light);
+}
+.progress-summary__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.progress-summary__label {
+  font-size: 11px;
+  color: var(--text-4);
+  margin-bottom: 4px;
+}
+.progress-summary__value {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-1);
+}
+.progress-summary__route {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+  font-size: 12px;
+  color: var(--text-3);
+}
+.current-holder {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--info-soft);
+  border: 1px solid #bfdbfe;
+  overflow: hidden;
+}
+.current-holder__pulse {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: #3b82f6;
+  animation: pulse 1.8s ease-in-out infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.current-holder__icon {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #2563eb;
+}
+.current-holder__body {
+  flex: 1;
+  min-width: 0;
+}
+.current-holder__title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e3a8a;
+}
+.current-holder__desc {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #475569;
+}
+.current-holder__desc strong {
+  color: #1d4ed8;
+  font-weight: 700;
+}
+.result-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.result-banner--success {
+  background: var(--success-soft);
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+.result-banner--error {
+  background: var(--danger-soft);
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+.result-banner--draft {
+  background: var(--warning-soft);
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+.progress-section-title {
+  margin: 24px 0 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-1);
+}
+.flow-list {
+  padding-left: 4px;
+}
+.flow-node {
+  display: flex;
+  gap: 14px;
+}
+.flow-node__rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 0 0 24px;
+}
+.flow-node__dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e2e8f0;
+  color: #94a3b8;
+  flex: 0 0 24px;
+}
+.flow-node--done .flow-node__dot {
+  background: #d1fae5;
+  color: #10b981;
+}
+.flow-node--current .flow-node__dot {
+  background: #dbeafe;
+  color: #3b82f6;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12);
+}
+.flow-node--rejected .flow-node__dot {
+  background: #fee2e2;
+  color: #ef4444;
+}
+.flow-node__dot-plain {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #cbd5e1;
+}
+.flow-node__line {
+  flex: 1;
+  width: 2px;
+  min-height: 28px;
+  background: var(--border-light);
+  margin: 4px 0;
+}
+.flow-node__content {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 22px;
+}
+.flow-node__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+.flow-node__name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+.flow-node__meta {
+  margin-top: 5px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.flow-node__opinion {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--bg-soft);
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.6;
+}
+.flow-node__opinion-label {
+  display: inline-block;
+  margin-right: 8px;
+  font-weight: 600;
+  color: var(--text-3);
 }
 </style>

@@ -1,6 +1,7 @@
 <template>
   <div class="profile">
-    <n-card title="个人信息">
+    <page-header eyebrow="账户设置" title="个人中心" subtitle="查看个人信息与修改登录密码" />
+    <n-card title="基本信息">
       <n-descriptions label-placement="left" :column="2">
         <n-descriptions-item label="用户名">
           {{ userStore.userInfo?.username }}

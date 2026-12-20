@@ -32,6 +32,17 @@ export function getProcessNodes(processKey) {
 }
 
 /**
+ * 查询申请的完整审批流程（含当前待办人）
+ */
+export function getWorkflowProgress(businessId, businessType) {
+  return request({
+    url: '/workflow/progress',
+    method: 'get',
+    params: { businessId, businessType }
+  })
+}
+
+/**
  * 部署流程（文件上传）
  */
 export function deployProcessByFile(data) {

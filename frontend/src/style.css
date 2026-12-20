@@ -1,16 +1,274 @@
+/* ============================================================
+   AO 审批系统 · 全局设计系统
+   ============================================================ */
+:root {
+  /* 品牌色 */
+  --brand: #4f46e5;
+  --brand-hover: #6366f1;
+  --brand-pressed: #4338ca;
+  --brand-soft: #eef2ff;
+  --brand-soft-2: #e0e7ff;
+
+  /* 语义色 */
+  --success: #10b981;
+  --success-soft: #ecfdf5;
+  --warning: #f59e0b;
+  --warning-soft: #fffbeb;
+  --danger: #ef4444;
+  --danger-soft: #fef2f2;
+  --info: #3b82f6;
+  --info-soft: #eff6ff;
+
+  /* 中性色 */
+  --text-1: #0f172a;
+  --text-2: #334155;
+  --text-3: #64748b;
+  --text-4: #94a3b8;
+  --border: #e2e8f0;
+  --border-light: #eef2f6;
+  --bg-page: #f4f6fb;
+  --bg-soft: #f8fafc;
+  --surface: #ffffff;
+
+  /* 形状与阴影 */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 2px 8px rgba(15, 23, 42, 0.03);
+  --shadow: 0 1px 3px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.05);
+  --shadow-lg: 0 12px 40px rgba(15, 23, 42, 0.12);
+}
+
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
 }
 
-body {
-  margin: 0;
-  padding: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-}
-
+html,
+body,
 #app {
   width: 100%;
-  height: 100vh;
+  height: 100%;
+}
+
+body {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 14px;
+  color: var(--text-2);
+  background: var(--bg-page);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--brand-soft-2);
+  color: var(--brand-pressed);
+}
+
+/* 滚动条 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+  background-clip: content-box;
+}
+
+/* ------------------------------------------------------------
+   通用页面骨架类（各页面可直接复用）
+   ------------------------------------------------------------ */
+.page-shell {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+.page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+}
+
+.page-title {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-1);
+  letter-spacing: -0.02em;
+}
+
+.page-subtitle {
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.page-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* 卡片统一样式 */
+.n-card {
+  border-radius: var(--radius) !important;
+  border: 1px solid var(--border-light) !important;
+  box-shadow: var(--shadow-sm) !important;
+  background: var(--surface) !important;
+}
+.n-card:hover {
+  box-shadow: var(--shadow) !important;
+}
+.n-card__header {
+  font-weight: 600 !important;
+  color: var(--text-1) !important;
+  font-size: 15px !important;
+}
+.n-card__header-main {
+  letter-spacing: -0.01em;
+}
+.n-card__content {
+  color: var(--text-2);
+}
+.n-card--segmented .n-card__content {
+  padding-top: 0 !important;
+}
+
+/* 表格统一样式 */
+.n-data-table {
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.n-data-table th {
+  background: var(--bg-soft) !important;
+  color: var(--text-3) !important;
+  font-weight: 600 !important;
+  font-size: 12px !important;
+  letter-spacing: 0.02em;
+}
+.n-data-table td {
+  color: var(--text-2) !important;
+}
+.n-data-table-tr:hover td {
+  background: #f8faff !important;
+}
+
+/* 按钮统一样式 */
+.n-button {
+  border-radius: var(--radius-sm) !important;
+  font-weight: 500 !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease !important;
+}
+.n-button--primary-type:not(.n-button--disabled) {
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.22);
+}
+.n-button--primary-type:not(.n-button--disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.28);
+}
+
+/* 表单控件 */
+.n-input,
+.n-select,
+.n-input-number,
+.n-date-picker {
+  border-radius: var(--radius-sm) !important;
+}
+.n-base-selection,
+.n-input__state-border,
+.n-input-number__state-border {
+  border-radius: var(--radius-sm) !important;
+}
+.n-form-item-label__text {
+  font-weight: 500 !important;
+  color: var(--text-2) !important;
+}
+
+/* 弹窗 */
+.n-modal-card {
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+.n-modal-card__title {
+  font-weight: 700 !important;
+  color: var(--text-1) !important;
+}
+.n-card__header-wrapper {
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+/* 标签 / 分割线 */
+.n-tag {
+  border-radius: 6px !important;
+  font-weight: 500 !important;
+}
+.n-divider {
+  margin: 20px 0 !important;
+}
+.n-divider__title {
+  font-weight: 600 !important;
+  color: var(--text-1) !important;
+}
+
+/* 描述列表 */
+.n-descriptions__th,
+.n-descriptions__td {
+  font-size: 13px !important;
+}
+.n-descriptions__th {
+  color: var(--text-3) !important;
+  font-weight: 500 !important;
+}
+
+/* 空状态 */
+.n-empty__description {
+  color: var(--text-4) !important;
+  font-size: 13px !important;
+}
+
+/* 统计数字 */
+.n-statistic__value {
+  color: var(--text-1) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+}
+.n-statistic__label {
+  color: var(--text-3) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+}
+
+/* 步骤 / 时间线 */
+.n-step__title {
+  font-weight: 600 !important;
+}
+.n-timeline-item__content {
+  color: var(--text-2);
+}
+
+/* 下拉菜单 */
+.n-dropdown-menu {
+  border-radius: var(--radius) !important;
+  box-shadow: var(--shadow-lg) !important;
+  padding: 6px !important;
+}
+.n-dropdown-option {
+  border-radius: 8px !important;
 }

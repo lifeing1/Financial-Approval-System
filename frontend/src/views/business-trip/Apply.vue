@@ -1,6 +1,7 @@
 <template>
   <div class="business-trip-apply">
-    <n-card title="出差申请">
+    <page-header eyebrow="出差管理" title="发起出差申请" subtitle="填写出差信息与费用明细，提交后进入审批流程" />
+    <n-card title="申请信息">
       <n-form
         ref="formRef"
         :model="formData"

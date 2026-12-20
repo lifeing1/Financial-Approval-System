@@ -1,6 +1,7 @@
 <template>
   <div class="done-list">
-    <n-card title="已办审批">
+    <page-header eyebrow="备用金管理" title="已办审批" subtitle="查看已完成的备用金审批记录" />
+    <n-card title="审批记录">
       <n-data-table
         :columns="columns"
         :data="tableData"

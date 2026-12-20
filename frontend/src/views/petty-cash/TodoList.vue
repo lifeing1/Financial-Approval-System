@@ -1,6 +1,7 @@
 <template>
   <div class="todo-list">
-    <n-card title="待办审批">
+    <page-header eyebrow="备用金管理" title="待办审批" subtitle="处理待您审批的备用金申请" />
+    <n-card title="审批列表">
       <n-data-table
         :columns="columns"
         :data="tableData"

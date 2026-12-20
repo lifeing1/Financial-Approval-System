@@ -1,16 +1,10 @@
 <template>
   <div class="workflow-list">
-    <n-card title="流程管理">
-      <template #header-extra>
-        <n-space>
-          <n-button type="primary" @click="handleShowUploadModal">
-            上传流程
-          </n-button>
-          <n-button type="primary" @click="showDesignerModal = true">
-            设计流程
-          </n-button>
-        </n-space>
-      </template>
+    <page-header eyebrow="系统管理" title="流程管理" subtitle="部署、配置与维护审批流程定义">
+      <n-button type="primary" @click="handleShowUploadModal">上传流程</n-button>
+      <n-button @click="showDesignerModal = true">设计流程</n-button>
+    </page-header>
+    <n-card title="流程定义列表">
       
       <n-space vertical :size="16">
         <n-space>

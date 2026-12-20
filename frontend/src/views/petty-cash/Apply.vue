@@ -1,6 +1,7 @@
 <template>
   <div class="petty-cash-apply">
-    <n-card title="备用金申请">
+    <page-header eyebrow="备用金管理" title="发起备用金申请" subtitle="填写申请事由与金额，提交后进入审批流程" />
+    <n-card title="申请信息">
       <n-form
         ref="formRef"
         :model="formData"

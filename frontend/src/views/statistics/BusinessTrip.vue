@@ -1,35 +1,33 @@
 <template>
   <div class="statistics">
-    <n-card title="出差统计">
-      <n-space vertical :size="24">
-        <n-space>
-          <n-date-picker
-            v-model:value="dateRange"
-            type="daterange"
-            clearable
-            @update:value="loadData"
-          />
-        </n-space>
-        
-        <n-grid :cols="3" :x-gap="24">
-          <n-gi>
-            <n-card title="按部门统计" size="small">
-              <div ref="deptChartRef" style="height: 300px"></div>
-            </n-card>
-          </n-gi>
-          
-          <n-gi>
-            <n-card title="按月份统计" size="small">
-              <div ref="monthChartRef" style="height: 300px"></div>
-            </n-card>
-          </n-gi>
-          
-          <n-gi>
-            <n-card title="按申请人统计" size="small">
-              <div ref="userChartRef" style="height: 300px"></div>
-            </n-card>
-          </n-gi>
-        </n-grid>
+    <page-header eyebrow="数据统计" title="出差统计" subtitle="按部门、月份与申请人查看出差申请趋势" />
+
+    <n-card title="统计概览">
+      <n-space vertical :size="18">
+        <n-date-picker
+          v-model:value="dateRange"
+          type="daterange"
+          clearable
+          @update:value="loadData"
+        />
+
+      <n-grid :cols="3" :x-gap="18" :y-gap="18" responsive="screen" :item-responsive="true">
+        <n-gi span="xs:3 s:3 m:1 l:1">
+          <n-card title="按部门统计" size="small" class="chart-card">
+            <div ref="deptChartRef" class="chart-box"></div>
+          </n-card>
+        </n-gi>
+        <n-gi span="xs:3 s:3 m:1 l:1">
+          <n-card title="按月份统计" size="small" class="chart-card">
+            <div ref="monthChartRef" class="chart-box"></div>
+          </n-card>
+        </n-gi>
+        <n-gi span="xs:3 s:3 m:1 l:1">
+          <n-card title="按申请人统计" size="small" class="chart-card">
+            <div ref="userChartRef" class="chart-box"></div>
+          </n-card>
+        </n-gi>
+      </n-grid>
       </n-space>
     </n-card>
   </div>
@@ -37,13 +35,7 @@
 
 <script setup>
 import { ref, onMounted, nextTick } from 'vue'
-import { 
-  NCard,
-  NSpace,
-  NDatePicker,
-  NGrid,
-  NGi
-} from 'naive-ui'
+import { NCard, NDatePicker, NGrid, NGi, NSpace } from 'naive-ui'
 import * as echarts from 'echarts'
 import { getTripStatistics } from '@/api/statistics'
 
@@ -56,39 +48,81 @@ let deptChart = null
 let monthChart = null
 let userChart = null
 
+const axisBase = {
+  axisLine: { show: false },
+  axisTick: { show: false },
+  axisLabel: { color: '#94a3b8', fontSize: 11 }
+}
+const gridBase = { left: 8, right: 14, top: 30, bottom: 6, containLabel: true }
+const tooltipBase = {
+  backgroundColor: 'rgba(15, 23, 42, 0.92)',
+  borderWidth: 0,
+  textStyle: { color: '#fff', fontSize: 12 },
+  extraCssText: 'border-radius: 8px; box-shadow: 0 8px 24px rgba(15,23,42,.18);'
+}
+const brandGradient = new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+  { offset: 0, color: '#818cf8' },
+  { offset: 1, color: '#4f46e5' }
+])
+
 const initCharts = () => {
   nextTick(() => {
     if (deptChartRef.value) {
       deptChart = echarts.init(deptChartRef.value)
       deptChart.setOption({
-        color: ['#18A058'],
-        tooltip: { trigger: 'axis' },
-        xAxis: { type: 'category', data: [] },
-        yAxis: { type: 'value' },
-        series: [{ name: '出差次数', type: 'bar', data: [] }]
+        color: ['#4F46E5'],
+        tooltip: { ...tooltipBase, trigger: 'axis', axisPointer: { type: 'shadow' } },
+        grid: gridBase,
+        xAxis: { type: 'category', data: [], ...axisBase },
+        yAxis: { type: 'value', ...axisBase, splitLine: { lineStyle: { color: '#EEF2F6', type: 'dashed' } } },
+        series: [{
+          name: '出差次数',
+          type: 'bar',
+          barMaxWidth: 30,
+          itemStyle: { borderRadius: [6, 6, 0, 0], color: brandGradient },
+          data: []
+        }]
       })
     }
-    
+
     if (monthChartRef.value) {
       monthChart = echarts.init(monthChartRef.value)
       monthChart.setOption({
-        color: ['#18A058'],
-        tooltip: { trigger: 'axis' },
-        xAxis: { type: 'category', data: [] },
-        yAxis: { type: 'value' },
-        series: [{ name: '出差费用', type: 'line', data: [] }]
+        color: ['#0EA5E9'],
+        tooltip: { ...tooltipBase, trigger: 'axis' },
+        grid: gridBase,
+        xAxis: { type: 'category', boundaryGap: false, data: [], ...axisBase },
+        yAxis: { type: 'value', ...axisBase, splitLine: { lineStyle: { color: '#EEF2F6', type: 'dashed' } } },
+        series: [{
+          name: '出差费用',
+          type: 'line',
+          smooth: true,
+          symbolSize: 7,
+          lineStyle: { width: 3 },
+          areaStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: 'rgba(14, 165, 233, 0.28)' },
+              { offset: 1, color: 'rgba(14, 165, 233, 0.01)' }
+            ])
+          },
+          data: []
+        }]
       })
     }
-    
+
     if (userChartRef.value) {
       userChart = echarts.init(userChartRef.value)
       userChart.setOption({
-        color: ['#18A058'],
-        tooltip: { trigger: 'item' },
+        tooltip: { ...tooltipBase, trigger: 'item', formatter: '{b}: {c} 次 ({d}%)' },
+        legend: { bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { color: '#64748b', fontSize: 11 } },
+        color: ['#4F46E5', '#0EA5E9', '#10B981', '#F59E0B', '#EC4899', '#8B5CF6'],
         series: [{
           name: '出差次数',
           type: 'pie',
-          radius: '50%',
+          radius: ['42%', '68%'],
+          center: ['50%', '46%'],
+          itemStyle: { borderColor: '#fff', borderWidth: 3, borderRadius: 6 },
+          label: { color: '#64748b', fontSize: 11, formatter: '{b}\n{c}' },
           data: []
         }]
       })
@@ -103,32 +137,26 @@ const loadData = async () => {
       params.startDate = new Date(dateRange.value[0]).toISOString().split('T')[0]
       params.endDate = new Date(dateRange.value[1]).toISOString().split('T')[0]
     }
-    
+
     const res = await getTripStatistics(params)
     const data = res.data
-    
-    // 更新图表数据
+
     if (deptChart && data.deptStats) {
       deptChart.setOption({
         xAxis: { data: data.deptStats.map(item => item.deptName) },
         series: [{ data: data.deptStats.map(item => item.count) }]
       })
     }
-    
     if (monthChart && data.monthStats) {
       monthChart.setOption({
         xAxis: { data: data.monthStats.map(item => item.month) },
         series: [{ data: data.monthStats.map(item => item.totalAmount) }]
       })
     }
-    
     if (userChart && data.userStats) {
       userChart.setOption({
         series: [{
-          data: data.userStats.map(item => ({
-            name: item.userName,
-            value: item.count
-          }))
+          data: data.userStats.map(item => ({ name: item.userName, value: item.count }))
         }]
       })
     }
@@ -140,7 +168,6 @@ const loadData = async () => {
 onMounted(() => {
   initCharts()
   loadData()
-  
   window.addEventListener('resize', () => {
     deptChart?.resize()
     monthChart?.resize()
@@ -150,7 +177,14 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.statistics {
-  max-width: 1400px;
+.statistics :deep(.n-card__header) {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.chart-card {
+  border: 1px solid var(--border-light);
+}
+.chart-box {
+  height: 300px;
 }
 </style>

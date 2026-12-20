@@ -4,6 +4,7 @@ import com.approval.dto.ProcessDefinitionDTO;
 import com.approval.dto.ProcessDeployRequest;
 import com.approval.dto.ProcessNodeDTO;
 import com.approval.vo.TaskVO;
+import com.approval.vo.WorkflowProgressVO;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -98,4 +99,12 @@ public interface WorkflowService {
      * 获取流程的所有节点信息
      */
     List<ProcessNodeDTO> getProcessNodes(String processKey);
+
+    /**
+     * 查询申请的完整审批流程进度（含当前待办人）
+     *
+     * @param businessId   业务ID
+     * @param businessType business_trip / petty_cash
+     */
+    WorkflowProgressVO getProcessProgress(Long businessId, String businessType);
 }

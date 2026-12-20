@@ -4,9 +4,34 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="1b6317ae-e5a0-4c9d-9851-aa8f2ead94ea" name="更改" comment="草稿的相关问题">
-      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
+    <list default="true" id="1b6317ae-e5a0-4c9d-9851-aa8f2ead94ea" name="更改" comment="feat:后端启动报错">
+      <change afterPath="$PROJECT_DIR$/backend/src/main/java/com/approval/vo/WorkflowProgressVO.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/frontend/src/components/PageHeader.vue" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/com/approval/controller/WorkflowController.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/com/approval/controller/WorkflowController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/com/approval/service/WorkflowService.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/com/approval/service/WorkflowService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/com/approval/service/impl/WorkflowServiceImpl.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/com/approval/service/impl/WorkflowServiceImpl.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/App.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/App.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/api/workflow.js" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/api/workflow.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/layouts/MainLayout.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/layouts/MainLayout.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/main.js" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/main.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/style.css" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/style.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/views/Dashboard.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/Dashboard.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/views/Login.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/Login.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/views/Profile.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/Profile.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/views/business-trip/Apply.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/business-trip/Apply.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/views/business-trip/DoneList.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/business-trip/DoneList.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/views/business-trip/MyList.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/business-trip/MyList.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/views/business-trip/TodoList.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/business-trip/TodoList.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/views/petty-cash/Apply.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/petty-cash/Apply.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/views/petty-cash/DoneList.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/petty-cash/DoneList.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/views/petty-cash/MyList.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/petty-cash/MyList.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/views/petty-cash/TodoList.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/petty-cash/TodoList.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/views/statistics/BusinessTrip.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/statistics/BusinessTrip.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/views/statistics/Efficiency.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/statistics/Efficiency.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/views/statistics/PettyCash.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/statistics/PettyCash.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/views/workflow/List.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/workflow/List.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/start-backend.sh" beforeDir="false" afterPath="$PROJECT_DIR$/start-backend.sh" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -60,39 +85,39 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "Maven.approval-system [clean].executor": "Run",
-    "ModuleVcsDetector.initialDetectionPerformed": "true",
-    "Notification.DisplayName-DoNotAsk-DatabaseConfigFileWatcher.found": "发现新的/更新的数据库配置",
-    "Notification.DoNotAsk-DatabaseConfigFileWatcher.found": "true",
-    "RequestMappingsPanelOrder0": "0",
-    "RequestMappingsPanelOrder1": "1",
-    "RequestMappingsPanelWidth0": "75",
-    "RequestMappingsPanelWidth1": "75",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
-    "RunOnceActivity.git.unshallow": "true",
-    "SHARE_PROJECT_CONFIGURATION_FILES": "true",
-    "SHELLCHECK.PATH": "我会在意",
-    "Spring Boot.ApprovalSystemApplication.executor": "Debug",
-    "git-widget-placeholder": "master",
-    "kotlin-language-version-configured": "true",
-    "last_opened_file_path": "/Users/cwf/Documents/AiProjects/Approval",
-    "node.js.detected.package.eslint": "true",
-    "node.js.detected.package.tslint": "true",
-    "node.js.selected.package.eslint": "(autodetect)",
-    "node.js.selected.package.tslint": "(autodetect)",
-    "nodejs_package_manager_path": "npm",
-    "project.structure.last.edited": "模块",
-    "project.structure.proportion": "0.15",
-    "project.structure.side.proportion": "0.2",
-    "settings.editor.selected.configurable": "MavenSettings",
-    "ts.external.directory.path": "/Applications/IntelliJ IDEA.app/Contents/plugins/javascript-plugin/jsLanguageServicesImpl/external",
-    "vue.rearranger.settings.migration": "true",
-    "应用程序.ApprovalSystemApplication.executor": "Debug"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;Maven.approval-system [clean].executor&quot;: &quot;Run&quot;,
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;Notification.DisplayName-DoNotAsk-DatabaseConfigFileWatcher.found&quot;: &quot;发现新的/更新的数据库配置&quot;,
+    &quot;Notification.DoNotAsk-DatabaseConfigFileWatcher.found&quot;: &quot;true&quot;,
+    &quot;RequestMappingsPanelOrder0&quot;: &quot;0&quot;,
+    &quot;RequestMappingsPanelOrder1&quot;: &quot;1&quot;,
+    &quot;RequestMappingsPanelWidth0&quot;: &quot;75&quot;,
+    &quot;RequestMappingsPanelWidth1&quot;: &quot;75&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;SHARE_PROJECT_CONFIGURATION_FILES&quot;: &quot;true&quot;,
+    &quot;SHELLCHECK.PATH&quot;: &quot;我会在意&quot;,
+    &quot;Spring Boot.ApprovalSystemApplication.executor&quot;: &quot;Debug&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;master&quot;,
+    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;/Users/cwf/Documents/AiProjects/Approval&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;project.structure.last.edited&quot;: &quot;模块&quot;,
+    &quot;project.structure.proportion&quot;: &quot;0.15&quot;,
+    &quot;project.structure.side.proportion&quot;: &quot;0.2&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;MavenSettings&quot;,
+    &quot;ts.external.directory.path&quot;: &quot;/Applications/IntelliJ IDEA.app/Contents/plugins/javascript-plugin/jsLanguageServicesImpl/external&quot;,
+    &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;,
+    &quot;应用程序.ApprovalSystemApplication.executor&quot;: &quot;Debug&quot;
   }
-}]]></component>
+}</component>
   <component name="ReactorSettings">
     <option name="notificationShown" value="true" />
   </component>
@@ -176,6 +201,7 @@
       <workItem from="1763706964869" duration="19723000" />
       <workItem from="1797683277987" duration="2444000" />
       <workItem from="1797691916358" duration="317000" />
+      <workItem from="1797774000958" duration="749000" />
     </task>
     <task id="LOCAL-00001" summary="优化不需要登录验证的路径">
       <option name="closed" value="true" />
