@@ -4,34 +4,9 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="1b6317ae-e5a0-4c9d-9851-aa8f2ead94ea" name="更改" comment="feat:后端启动报错">
-      <change afterPath="$PROJECT_DIR$/backend/src/main/java/com/approval/vo/WorkflowProgressVO.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/frontend/src/components/PageHeader.vue" afterDir="false" />
+    <list default="true" id="1b6317ae-e5a0-4c9d-9851-aa8f2ead94ea" name="更改" comment="feat:我的申请列表增加审批流程节点查看">
+      <change afterPath="$PROJECT_DIR$/backend/src/main/java/com/approval/config/StartupBanner.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/src/main/java/com/approval/controller/WorkflowController.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/com/approval/controller/WorkflowController.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/src/main/java/com/approval/service/WorkflowService.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/com/approval/service/WorkflowService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/backend/src/main/java/com/approval/service/impl/WorkflowServiceImpl.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/com/approval/service/impl/WorkflowServiceImpl.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/App.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/App.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/api/workflow.js" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/api/workflow.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/layouts/MainLayout.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/layouts/MainLayout.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/main.js" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/main.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/style.css" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/style.css" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/Dashboard.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/Dashboard.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/Login.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/Login.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/Profile.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/Profile.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/business-trip/Apply.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/business-trip/Apply.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/business-trip/DoneList.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/business-trip/DoneList.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/business-trip/MyList.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/business-trip/MyList.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/business-trip/TodoList.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/business-trip/TodoList.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/petty-cash/Apply.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/petty-cash/Apply.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/petty-cash/DoneList.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/petty-cash/DoneList.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/petty-cash/MyList.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/petty-cash/MyList.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/petty-cash/TodoList.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/petty-cash/TodoList.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/statistics/BusinessTrip.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/statistics/BusinessTrip.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/statistics/Efficiency.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/statistics/Efficiency.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/statistics/PettyCash.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/statistics/PettyCash.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/views/workflow/List.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/views/workflow/List.vue" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/start-backend.sh" beforeDir="false" afterPath="$PROJECT_DIR$/start-backend.sh" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -201,7 +176,8 @@
       <workItem from="1763706964869" duration="19723000" />
       <workItem from="1797683277987" duration="2444000" />
       <workItem from="1797691916358" duration="317000" />
-      <workItem from="1797774000958" duration="749000" />
+      <workItem from="1797774000958" duration="3350000" />
+      <workItem from="1797952440487" duration="10000" />
     </task>
     <task id="LOCAL-00001" summary="优化不需要登录验证的路径">
       <option name="closed" value="true" />
@@ -219,7 +195,15 @@
       <option name="project" value="LOCAL" />
       <updated>1763786828394</updated>
     </task>
-    <option name="localTasksCounter" value="3" />
+    <task id="LOCAL-00003" summary="feat:我的申请列表增加审批流程节点查看">
+      <option name="closed" value="true" />
+      <created>1797779051924</created>
+      <option name="number" value="00003" />
+      <option name="presentableId" value="LOCAL-00003" />
+      <option name="project" value="LOCAL" />
+      <updated>1797779051924</updated>
+    </task>
+    <option name="localTasksCounter" value="4" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -271,7 +255,8 @@
   <component name="VcsManagerConfiguration">
     <MESSAGE value="优化不需要登录验证的路径" />
     <MESSAGE value=".gitignore文件上传" />
-    <option name="LAST_COMMIT_MESSAGE" value=".gitignore文件上传" />
+    <MESSAGE value="feat:我的申请列表增加审批流程节点查看" />
+    <option name="LAST_COMMIT_MESSAGE" value="feat:我的申请列表增加审批流程节点查看" />
   </component>
   <component name="XSLT-Support.FileAssociations.UIState">
     <expand />
