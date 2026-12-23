@@ -1,6 +1,8 @@
 <template>
   <div class="statistics">
-    <page-header eyebrow="数据统计" title="备用金统计" subtitle="查看备用金申请与批准金额的部门、月份分布" />
+    <page-header eyebrow="数据统计" title="备用金统计" subtitle="查看备用金申请与批准金额的部门、月份分布">
+      <export-button report="petty-cash" name="备用金统计" :params="dateParams(dateRange)" />
+    </page-header>
 
     <n-card title="统计概览">
       <n-space vertical :size="18">
@@ -29,10 +31,11 @@
 </template>
 
 <script setup>
-import { ref, onMounted, nextTick } from 'vue'
+import ExportButton from './ExportButton.vue'
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { NCard, NDatePicker, NGrid, NGi, NSpace } from 'naive-ui'
 import * as echarts from 'echarts'
-import { getCashStatistics } from '@/api/statistics'
+import { getCashStatistics, dateParams } from '@/api/statistics'
 
 const dateRange = ref(null)
 const deptChartRef = ref(null)
@@ -64,7 +67,7 @@ const legendBase = {
 }
 
 const initCharts = () => {
-  nextTick(() => {
+  return nextTick(() => {
     if (deptChartRef.value) {
       deptChart = echarts.init(deptChartRef.value)
       deptChart.setOption({
@@ -135,15 +138,13 @@ const initCharts = () => {
   })
 }
 
+let latest = 0
 const loadData = async () => {
+  const id = ++latest
   try {
-    const params = {}
-    if (dateRange.value && dateRange.value.length === 2) {
-      params.startDate = new Date(dateRange.value[0]).toISOString().split('T')[0]
-      params.endDate = new Date(dateRange.value[1]).toISOString().split('T')[0]
-    }
-
+    const params = dateParams(dateRange.value)
     const res = await getCashStatistics(params)
+    if (id !== latest) return
     const data = res.data
 
     if (deptChart && data.deptStats) {
@@ -169,13 +170,19 @@ const loadData = async () => {
   }
 }
 
-onMounted(() => {
-  initCharts()
+onMounted(async () => {
+  await initCharts()
   loadData()
-  window.addEventListener('resize', () => {
-    deptChart?.resize()
-    monthChart?.resize()
-  })
+  charts = [deptChart, monthChart].filter(Boolean)
+  for (const chart of charts) observer.observe(chart.getDom())
+})
+
+let charts = []
+const observer = new ResizeObserver(() => charts.forEach(chart => chart.resize()))
+onUnmounted(() => {
+  latest++
+  observer.disconnect()
+  charts.forEach(chart => chart.dispose())
 })
 </script>
 

@@ -14,14 +14,17 @@
             placeholder="流程分类"
             style="width: 150px"
             clearable
-            @update:value="loadData"
+            @update:value="handlePageChange(1)"
           />
         </n-space>
         
         <n-data-table
           :columns="columns"
           :data="tableData"
+          remote
+          :scroll-x="1250"
           :pagination="pagination"
+          @update:page-size="handleSizeChange"
           :loading="loading"
           @update:page="handlePageChange"
         />
@@ -55,6 +58,7 @@
         
         <n-form-item v-if="uploadForm.deployType === 'upload'" label="BPMN文件">
           <n-upload
+            :default-upload="false"
             :max="1"
             accept=".bpmn,.xml"
             :on-change="handleFileChange"
@@ -76,20 +80,12 @@
       </template>
     </n-modal>
     
-    <!-- 流程设计器对话框 -->
-    <n-modal
+    <process-designer
+      v-if="showDesignerModal"
       v-model:show="showDesignerModal"
-      preset="card"
-      title="流程设计器"
-      style="width: 90%; max-width: 1200px;"
-    >
-      <n-alert type="info" style="margin-bottom: 16px">
-        流程设计器功能开发中，当前可以通过上传BPMN文件进行部署。
-        <br/>
-        后续将集成 bpmn-js 实现可视化流程设计功能。
-      </n-alert>
-    </n-modal>
-    
+      @published="value => { category = value; handlePageChange(1) }"
+    />
+
     <!-- 节点配置对话框 -->
     <n-modal
       v-model:show="showNodeConfigModal"
@@ -102,6 +98,7 @@
           流程：{{ currentProcess.processName }} ({{ currentProcess.processKey }})
         </n-alert>
         
+        <p v-if="currentProcess.description">{{ currentProcess.description }}</p>
         <n-divider>节点列表</n-divider>
         
         <n-empty v-if="!currentProcess.nodes || currentProcess.nodes.length === 0" description="暂无节点配置" />
@@ -143,6 +140,8 @@
 </template>
 
 <script setup>
+import ProcessDesigner from './ProcessDesigner.vue'
+import { usePagedList } from '@/composables/usePagedList'
 import { ref, h, onMounted } from 'vue'
 import {
   NCard,
@@ -184,8 +183,6 @@ import {
 const message = useMessage()
 const dialog = useDialog()
 
-const loading = ref(false)
-const tableData = ref([])
 const category = ref(null)
 const showUploadModal = ref(false)
 const showDesignerModal = ref(false)
@@ -194,13 +191,8 @@ const showVersionsModal = ref(false)
 const currentProcess = ref(null)
 const versionList = ref([])
 
-const pagination = ref({
-  page: 1,
-  pageSize: 10,
-  itemCount: 0,
-  showSizePicker: true,
-  pageSizes: [10, 20, 50]
-})
+const { loading, tableData, pagination, loadData, handlePageChange, handleSizeChange } =
+  usePagedList(getProcessDefinitionList, () => ({ category: category.value }))
 
 const uploadForm = ref({
   processName: '',
@@ -250,7 +242,8 @@ const columns = [
   {
     title: '操作',
     key: 'actions',
-    width: 350,
+    fixed: 'right',
+    width: 390,
     render: (row) => {
       return h(NSpace, {}, {
         default: () => [
@@ -304,29 +297,6 @@ const versionColumns = [
   { title: '部署时间', key: 'deployTime', width: 180 }
 ]
 
-const loadData = async () => {
-  try {
-    loading.value = true
-    const params = {
-      current: pagination.value.page,
-      size: pagination.value.pageSize,
-      category: category.value
-    }
-    
-    const res = await getProcessDefinitionList(params)
-    tableData.value = res.data.records
-    pagination.value.itemCount = res.data.total
-  } catch (error) {
-    console.error('加载数据失败：', error)
-  } finally {
-    loading.value = false
-  }
-}
-
-const handlePageChange = (page) => {
-  pagination.value.page = page
-  loadData()
-}
 
 const handleFileChange = ({ file }) => {
   uploadForm.value.file = file.file
@@ -436,12 +406,12 @@ const handleExport = async (processDefinitionId) => {
 const handleDelete = (deploymentId) => {
   dialog.warning({
     title: '确认删除',
-    content: '确定要删除此流程部署吗？此操作不可恢复！',
+    content: '确认删除该流程部署？已有流程实例的版本请使用暂停功能。',
     positiveText: '确定',
     negativeText: '取消',
     onPositiveClick: async () => {
       try {
-        await deleteDeployment(deploymentId, true)
+        await deleteDeployment(deploymentId, false)
         message.success('删除成功')
         loadData()
       } catch (error) {

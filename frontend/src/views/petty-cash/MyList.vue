@@ -7,20 +7,33 @@
       
       <n-space vertical :size="16">
         <n-space>
+          <n-input
+            v-model:value="search"
+            placeholder="申请编号或事由"
+            clearable
+            :maxlength="100"
+            style="width: min(280px, 72vw)"
+            @keyup.enter="searchList"
+            @clear="resetSearch"
+          />
           <n-select
             v-model:value="statusFilter"
             :options="statusOptions"
             placeholder="状态筛选"
             style="width: 150px"
             clearable
-            @update:value="loadData"
+            @update:value="handlePageChange(1)"
           />
+          <n-button @click="searchList">查询</n-button>
         </n-space>
-        
+
         <n-data-table
           :columns="columns"
           :data="tableData"
+          remote
+          :scroll-x="910"
           :pagination="pagination"
+          @update:page-size="handleSizeChange"
           :loading="loading"
           @update:page="handlePageChange"
         />
@@ -32,11 +45,12 @@
       v-model:show="showDetailModal"
       preset="card"
       title="备用金申请详情"
-      style="width: 700px"
+      style="width: min(700px, 94vw); max-height: 94dvh"
+      :content-style="{ overflowY: 'auto', minHeight: 0 }"
       :bordered="false"
     >
       <n-spin :show="detailLoading">
-        <n-descriptions v-if="detailData" :column="2" bordered>
+        <n-descriptions v-if="detailData" :column="2" label-placement="left" bordered>
           <n-descriptions-item label="申请编号">
             {{ detailData.applyNo }}
           </n-descriptions-item>
@@ -64,9 +78,12 @@
           <n-descriptions-item label="申请金额">
             <span style="color: #18a058; font-weight: 600;">¥{{ detailData.amount || 0 }}</span>
           </n-descriptions-item>
-<!--          <n-descriptions-item label="使用期限">-->
-<!--            {{ detailData.usePeriod || '-' }}-->
-<!--          </n-descriptions-item>-->
+          <n-descriptions-item label="使用期限">
+            {{ detailData.usePeriod || '—' }}
+          </n-descriptions-item>
+          <n-descriptions-item label="还款计划" :span="2">
+            {{ detailData.repaymentPlan || '—' }}
+          </n-descriptions-item>
           <n-descriptions-item label="备注" :span="2">
             {{ detailData.remark || '-' }}
           </n-descriptions-item>
@@ -190,6 +207,7 @@
 </template>
 
 <script setup>
+import { usePagedList } from '@/composables/usePagedList'
 import { ref, h, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { 
@@ -197,6 +215,7 @@ import {
   NButton,
   NSpace,
   NSelect,
+  NInput,
   NDataTable,
   NTag,
   NModal,
@@ -226,9 +245,17 @@ import { getWorkflowProgress } from '@/api/workflow'
 const router = useRouter()
 const message = useMessage()
 
-const loading = ref(false)
-const tableData = ref([])
 const statusFilter = ref(null)
+const search = ref('')
+const keyword = ref('')
+const searchList = () => {
+  keyword.value = search.value.trim()
+  handlePageChange(1)
+}
+const resetSearch = () => {
+  search.value = ''
+  searchList()
+}
 const showDetailModal = ref(false)
 const detailLoading = ref(false)
 const detailData = ref(null)
@@ -238,13 +265,8 @@ const showApprovalHistoryModal = ref(false)
 const approvalHistoryLoading = ref(false)
 const progress = ref(null)
 
-const pagination = ref({
-  page: 1,
-  pageSize: 10,
-  itemCount: 0,
-  showSizePicker: true,
-  pageSizes: [10, 20, 50]
-})
+const { loading, tableData, pagination, loadData, handlePageChange, handleSizeChange } =
+  usePagedList(getMyList, () => ({ status: statusFilter.value, keyword: keyword.value || undefined }))
 
 const statusOptions = [
   { label: '草稿', value: 0 },
@@ -359,7 +381,7 @@ const columns = [
   {
     title: '申请编号',
     key: 'applyNo',
-    width: 180
+    width: 226, ellipsis: { tooltip: true }
   },
   {
     title: '申请事由',
@@ -371,15 +393,10 @@ const columns = [
   },
   {
     title: '申请金额',
-    key: 'totalAmount',
+    key: 'amount',
     width: 120,
-    render: (row) => `¥${row.totalAmount || 0}`
+    render: (row) => `¥${row.amount || 0}`
   },
-  // {
-  //   title: '使用期限',
-  //   key: 'usePeriod',
-  //   width: 120
-  // },
   {
     title: '状态',
     key: 'status',
@@ -412,6 +429,7 @@ const columns = [
   {
     title: '操作',
     key: 'actions',
+    fixed: 'right',
     width: 150,
     render: (row) => {
       return h(NSpace, {}, {
@@ -431,29 +449,6 @@ const columns = [
   }
 ]
 
-const loadData = async () => {
-  try {
-    loading.value = true
-    const params = {
-      current: pagination.value.page,
-      size: pagination.value.pageSize,
-      status: statusFilter.value
-    }
-    
-    const res = await getMyList(params)
-    tableData.value = res.data.records
-    pagination.value.itemCount = res.data.total
-  } catch (error) {
-    console.error('加载数据失败：', error)
-  } finally {
-    loading.value = false
-  }
-}
-
-const handlePageChange = (page) => {
-  pagination.value.page = page
-  loadData()
-}
 
 const handleView = async (id) => {
   try {

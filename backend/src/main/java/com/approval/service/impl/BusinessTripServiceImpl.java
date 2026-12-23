@@ -12,9 +12,9 @@ import com.approval.vo.TripExpenseVO;
 import com.approval.vo.AttachmentVO;
 import com.approval.service.BusinessTripService;
 import com.approval.service.WorkflowService;
+import com.approval.service.ApprovalAccess;
 import com.approval.vo.TaskVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
@@ -45,7 +45,7 @@ public class BusinessTripServiceImpl implements BusinessTripService {
     private final WorkflowService workflowService;
     private final ApprovalOpinionMapper approvalOpinionMapper;
     private final AttachmentMapper attachmentMapper;
-    private final SysRoleMapper roleMapper;
+    private final ApprovalAccess access;
     
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -53,6 +53,9 @@ public class BusinessTripServiceImpl implements BusinessTripService {
         Long userId = StpUtil.getLoginIdAsLong();
         SysUser user = userMapper.selectById(userId);
 
+        if (dto.getEndDate().isBefore(dto.getStartDate())) {
+            throw new BusinessException("结束日期不能早于开始日期");
+        }
         BusinessTrip trip = new BusinessTrip();
         trip.setId(dto.getId());
         trip.setUserId(userId);
@@ -74,17 +77,24 @@ public class BusinessTripServiceImpl implements BusinessTripService {
                 totalAmount = totalAmount.add(expense.getAmount());
             }
         }
+        if (totalAmount.compareTo(new BigDecimal("99999999.99")) > 0) {
+            throw new BusinessException("总费用超过可保存的金额上限");
+        }
         trip.setTotalAmount(totalAmount);
 
         if (trip.getId() == null) {
             // 生成申请编号
-            trip.setApplyNo("BT" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")) + System.currentTimeMillis() % 10000);
+            trip.setApplyNo("BT" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")) + Long.toString(cn.hutool.core.util.IdUtil.getSnowflakeNextId(), 36).toUpperCase(java.util.Locale.ROOT));
             trip.setCreateTime(LocalDateTime.now());
             trip.setUpdateTime(LocalDateTime.now());
             businessTripMapper.insert(trip);
         } else {
             trip.setUpdateTime(LocalDateTime.now());
-            businessTripMapper.updateById(trip);
+            int changed = businessTripMapper.update(trip, new LambdaQueryWrapper<BusinessTrip>()
+                    .eq(BusinessTrip::getId, trip.getId())
+                    .eq(BusinessTrip::getUserId, userId)
+                    .eq(BusinessTrip::getStatus, 0));
+            if (changed != 1) throw new BusinessException("只能修改本人尚未提交的草稿");
             // 删除旧的费用明细和关联的附件
             List<TripExpense> oldExpenses = tripExpenseMapper.selectList(
                     new LambdaQueryWrapper<TripExpense>().eq(TripExpense::getTripId, trip.getId()));
@@ -134,76 +144,11 @@ public class BusinessTripServiceImpl implements BusinessTripService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void submitApply(BusinessTripDTO dto) {
-        Long userId = StpUtil.getLoginIdAsLong();
-        SysUser user = userMapper.selectById(userId);
-        if (user == null) {
-            throw new BusinessException("用户不存在");
-        }
-
-        // 如果传入了ID，检查权限
-        if (dto.getId() != null) {
-            BusinessTrip existingTrip = businessTripMapper.selectById(dto.getId());
-            if (existingTrip != null && !existingTrip.getUserId().equals(userId)) {
-                throw new BusinessException("无权操作");
-            }
-        }
-
-        // 创建出差申请对象
-        BusinessTrip trip = new BusinessTrip();
-        trip.setUserId(userId);
-        trip.setDeptId(user.getDeptId());
-        trip.setApplyDate(LocalDate.now());
-        trip.setReason(dto.getReason());
-        trip.setStartPlace(dto.getStartPlace());
-        trip.setDestination(dto.getDestination());
-        trip.setStartDate(dto.getStartDate());
-        trip.setEndDate(dto.getEndDate());
-        trip.setTransportModes(dto.getTransportModes());
-        trip.setRemark(dto.getRemark());
-        trip.setStatus(1); // 审批中
-
-        // 计算总金额
-        BigDecimal totalAmount = BigDecimal.ZERO;
-        if (dto.getExpenses() != null && !dto.getExpenses().isEmpty()) {
-            for (TripExpenseDTO expense : dto.getExpenses()) {
-                totalAmount = totalAmount.add(expense.getAmount());
-            }
-        }
-        trip.setTotalAmount(totalAmount);
-
-        // 生成申请编号
-        trip.setApplyNo("BT" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")) + System.currentTimeMillis() % 10000);
-        trip.setCreateTime(LocalDateTime.now());
-        trip.setUpdateTime(LocalDateTime.now());
-
-        // 保存出差申请
-        businessTripMapper.insert(trip);
-
-        // 保存费用明细和附件
-        if (dto.getExpenses() != null && !dto.getExpenses().isEmpty()) {
-            for (TripExpenseDTO expenseDTO : dto.getExpenses()) {
-                // 保存费用明细
-                TripExpense expense = new TripExpense();
-                expense.setTripId(trip.getId());
-                expense.setExpenseType(expenseDTO.getExpenseType());
-                expense.setAmount(expenseDTO.getAmount());
-                expense.setRemark(expenseDTO.getRemark());
-                tripExpenseMapper.insert(expense);
-
-                // 保存费用明细的附件
-                if (!CollectionUtils.isEmpty(expenseDTO.getAttachments())) {
-                    for (AttachmentDTO attachmentDTO : expenseDTO.getAttachments()) {
-                        Attachment attachment = new Attachment();
-                        attachment.setBusinessId(expense.getId());
-                        attachment.setBusinessType("trip_expense");
-                        attachment.setFilePath(attachmentDTO.getUrl());
-                        attachment.setFileName(attachmentDTO.getFileName());
-                        attachment.setUploadUserId(userId);
-                        attachmentMapper.insert(attachment);
-                    }
-                }
-            }
-        }
+        // 同一事务内复用草稿及其编号，更新草稿时持有行锁直到流程启动完成。
+        Long id = saveDraft(dto);
+        BusinessTrip trip = businessTripMapper.selectById(id);
+        Long userId = trip.getUserId();
+        trip.setStatus(1);
 
         // 启动工作流（如果失败，事务会自动回滚，不会保存数据）
         try {
@@ -220,14 +165,21 @@ public class BusinessTripServiceImpl implements BusinessTripService {
     }
     
     @Override
-    public IPage<BusinessTripVO> getMyApplyList(Page<BusinessTrip> page, Integer status) {
+    public IPage<BusinessTripVO> getMyApplyList(Page<BusinessTrip> page, Integer status, String keyword) {
         Long userId = StpUtil.getLoginIdAsLong();
         LambdaQueryWrapper<BusinessTrip> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(BusinessTrip::getUserId, userId);
         if (status != null) {
             wrapper.eq(BusinessTrip::getStatus, status);
         }
-        wrapper.orderByDesc(BusinessTrip::getCreateTime);
+        if (org.springframework.util.StringUtils.hasText(keyword)) {
+            String term = keyword.trim();
+            wrapper.and(q -> q.like(BusinessTrip::getApplyNo, term)
+                    .or().like(BusinessTrip::getReason, term)
+                    .or().like(BusinessTrip::getStartPlace, term)
+                    .or().like(BusinessTrip::getDestination, term));
+        }
+        wrapper.orderByDesc(BusinessTrip::getCreateTime, BusinessTrip::getId);
         
         IPage<BusinessTrip> tripPage = businessTripMapper.selectPage(page, wrapper);
         
@@ -235,84 +187,36 @@ public class BusinessTripServiceImpl implements BusinessTripService {
         IPage<BusinessTripVO> voPage = new Page<>(tripPage.getCurrent(), tripPage.getSize(), tripPage.getTotal());
         List<BusinessTripVO> voList = new ArrayList<>();
         
+        SysUser applicant = userMapper.selectById(userId);
+        var deptIds = tripPage.getRecords().stream().map(BusinessTrip::getDeptId)
+                .filter(java.util.Objects::nonNull).distinct().toList();
+        java.util.Map<Long, String> departments = deptIds.isEmpty() ? java.util.Map.of()
+                : sysDeptMapper.selectBatchIds(deptIds).stream()
+                        .collect(Collectors.toMap(SysDept::getId, SysDept::getDeptName));
         for (BusinessTrip trip : tripPage.getRecords()) {
             BusinessTripVO vo = new BusinessTripVO();
             BeanUtils.copyProperties(trip, vo);
-            
-            // 填充申请人信息
-            SysUser user = userMapper.selectById(trip.getUserId());
-            if (user != null) {
-                vo.setUserName(user.getRealName());
-            }
-            
-            // 填充部门信息
-            if (trip.getDeptId() != null) {
-                SysDept dept = sysDeptMapper.selectById(trip.getDeptId());
-                if (dept != null) {
-                    vo.setDeptName(dept.getDeptName());
-                }
-            }
-            
+            if (applicant != null) vo.setUserName(applicant.getRealName());
+            if (trip.getDeptId() != null) vo.setDeptName(departments.get(trip.getDeptId()));
             voList.add(vo);
         }
-        
+
         voPage.setRecords(voList);
         return voPage;
     }
     
     @Override
     public IPage<TaskVO> getTodoList(Page<BusinessTrip> page) {
-        // 查询当前用户的待办任务
-        Long userId = StpUtil.getLoginIdAsLong();
-        
-        // 调用工作流服务获取待办任务
-        Page<TaskVO> taskPage = workflowService.getUserTasks(userId, 
-                (int) page.getCurrent(), 
-                (int) page.getSize());
-        
-        // 过滤出差申请的任务
-        List<TaskVO> businessTripTasks = taskPage.getRecords().stream()
-                .filter(task -> "business_trip".equals(task.getBusinessType()))
-                .collect(java.util.stream.Collectors.toList());
-        
-        // 构建返回结果
-        Page<TaskVO> resultPage = new Page<>(page.getCurrent(), page.getSize());
-        resultPage.setRecords(businessTripTasks);
-        resultPage.setTotal(businessTripTasks.size());
-        
-        return resultPage;
+        return workflowService.getUserTasks(StpUtil.getLoginIdAsLong(),
+                (int) page.getCurrent(), (int) page.getSize(), "businessTripProcess");
     }
-    
+
     @Override
     public IPage<TaskVO> getDoneList(Page<BusinessTrip> page) {
-        // 查询当前用户的已办任务
-        Long userId = StpUtil.getLoginIdAsLong();
-        
-        // 调用工作流服务获取已办任务
-        Page<TaskVO> taskPage = workflowService.getUserHistoryTasks(userId, 
-                (int) page.getCurrent(), 
-                (int) page.getSize());
-        
-        // 过滤出差申请的任务
-        List<TaskVO> businessTripTasks = taskPage.getRecords().stream()
-                .filter(task -> "business_trip".equals(task.getBusinessType()))
-                .collect(java.util.stream.Collectors.toList());
-
-        //审批结果赋值
-        businessTripTasks.forEach(task -> {task.setStatus(businessTripMapper.selectById(task.getId()).getStatus());});
-
-        //每个审批人的审批时间
-        businessTripTasks.forEach(task -> {task.setApproveTime(approvalOpinionMapper.selectOne(
-                new QueryWrapper<ApprovalOpinion>().eq("task_id", task.getTaskId())).getCreateTime());});
-
-        // 构建返回结果
-        Page<TaskVO> resultPage = new Page<>(page.getCurrent(), page.getSize());
-        resultPage.setRecords(businessTripTasks);
-        resultPage.setTotal(businessTripTasks.size());
-        
-        return resultPage;
+        return workflowService.getUserHistoryTasks(StpUtil.getLoginIdAsLong(),
+                (int) page.getCurrent(), (int) page.getSize(), "businessTripProcess");
     }
-    
+
     @Override
     public BusinessTripVO getDetailWithExpenses(Long id) {
         // 查询出差申请基本信息
@@ -321,7 +225,7 @@ public class BusinessTripServiceImpl implements BusinessTripService {
             throw new BusinessException("申请不存在");
         }
         
-        // 转换为VO
+        access.requireReader(trip.getUserId(), trip.getProcessInstanceId());
         BusinessTripVO vo = new BusinessTripVO();
         BeanUtils.copyProperties(trip, vo);
         
@@ -332,15 +236,16 @@ public class BusinessTripServiceImpl implements BusinessTripService {
         
         // 转换费用明细为VO并填充附件信息
         List<TripExpenseVO> expenseVOs = new ArrayList<>();
+        java.util.Map<Long, List<Attachment>> grouped = expenses.isEmpty() ? java.util.Map.of()
+                : attachmentMapper.selectList(new LambdaQueryWrapper<Attachment>()
+                        .eq(Attachment::getBusinessType, "trip_expense")
+                        .in(Attachment::getBusinessId, expenses.stream().map(TripExpense::getId).toList()))
+                    .stream().collect(Collectors.groupingBy(Attachment::getBusinessId));
         for (TripExpense expense : expenses) {
             TripExpenseVO expenseVO = new TripExpenseVO();
             BeanUtils.copyProperties(expense, expenseVO);
-            
-            // 查询附件信息
-            LambdaQueryWrapper<com.approval.entity.Attachment> attachmentWrapper = new LambdaQueryWrapper<>();
-            attachmentWrapper.eq(com.approval.entity.Attachment::getBusinessId, expense.getId());
-            List<com.approval.entity.Attachment> attachments = attachmentMapper.selectList(attachmentWrapper);
-            
+            List<Attachment> attachments = grouped.getOrDefault(expense.getId(), List.of());
+
             // 转换附件为VO
             List<AttachmentVO> attachmentVOs = attachments.stream().map(attachment -> {
                 AttachmentVO attachmentVO = new AttachmentVO();
@@ -369,19 +274,12 @@ public class BusinessTripServiceImpl implements BusinessTripService {
         }
 
         //查询审批时间
-        String roleName = roleMapper.selectRolesByUserId(StpUtil.getLoginIdAsLong()).get(0).getRoleName();
-        if ("普通员工".equals(roleName)) {
-            //普通员工不对审批时间做处理
-        }else {
-            //审批时间处理
-            LocalDateTime approvalTime = approvalOpinionMapper.selectOne(new QueryWrapper<ApprovalOpinion>()
-                    .eq("business_id", vo.getId())
-                    .eq("business_type", "business_trip")
-                    .eq("approver_id", StpUtil.getLoginIdAsLong())).getCreateTime();
-            //createTime被占用，用updateTime接收审批时间
-            vo.setUpdateTime(approvalTime);
-        }
-        
+        ApprovalOpinion latest = approvalOpinionMapper.selectOne(new LambdaQueryWrapper<ApprovalOpinion>()
+                .eq(ApprovalOpinion::getBusinessId, id)
+                .eq(ApprovalOpinion::getBusinessType, "business_trip")
+                .eq(ApprovalOpinion::getApproverId, StpUtil.getLoginIdAsLong())
+                .orderByDesc(ApprovalOpinion::getCreateTime).last("LIMIT 1"));
+        vo.setUpdateTime(latest == null ? null : latest.getCreateTime());
         return vo;
     }
     
@@ -395,7 +293,7 @@ public class BusinessTripServiceImpl implements BusinessTripService {
         
         try {
             // 调用工作流服务完成任务
-            workflowService.completeTask(taskId, opinion, true);
+            workflowService.completeTask(taskId, opinion, true, "businessTripProcess");
         } catch (Exception e) {
             throw new BusinessException("审批失败：" + e.getMessage());
         }
@@ -411,7 +309,7 @@ public class BusinessTripServiceImpl implements BusinessTripService {
         
         try {
             // 调用工作流服务完成任务（驳回）
-            workflowService.completeTask(taskId, opinion, false);
+            workflowService.completeTask(taskId, opinion, false, "businessTripProcess");
         } catch (Exception e) {
             throw new BusinessException("驳回失败：" + e.getMessage());
         }
@@ -419,7 +317,9 @@ public class BusinessTripServiceImpl implements BusinessTripService {
     
     @Override
     public List<com.approval.entity.ApprovalOpinion> getApprovalHistory(Long id) {
-        // 查询审批意见列表
+        BusinessTrip application = businessTripMapper.selectById(id);
+        if (application == null) throw new BusinessException("申请不存在");
+        access.requireReader(application.getUserId(), application.getProcessInstanceId());
         com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<com.approval.entity.ApprovalOpinion> wrapper = 
             new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<>();
         wrapper.eq(com.approval.entity.ApprovalOpinion::getBusinessId, id)

@@ -70,6 +70,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class WorkflowServiceImpl implements WorkflowService {
     
+    private final com.approval.service.ApprovalAccess access;
     private final RepositoryService repositoryService;
     private final RuntimeService runtimeService;
     private final TaskService taskService;
@@ -106,6 +107,7 @@ public class WorkflowServiceImpl implements WorkflowService {
                 throw new RuntimeException("流程定义获取失败");
             }
             
+            syncImportedNodes(processDefinition, List.of());
             // 3. 保存或更新流程定义扩展信息
             ProcessDefinitionInfo existingInfo = definitionInfoMapper.selectOne(
                     new LambdaQueryWrapper<ProcessDefinitionInfo>()
@@ -114,6 +116,7 @@ public class WorkflowServiceImpl implements WorkflowService {
             
             if (existingInfo != null) {
                 // 更新现有记录
+                existingInfo.setDescription("文件部署");
                 existingInfo.setProcessName(processName);
                 existingInfo.setDeploymentId(deployment.getId());
                 existingInfo.setProcessDefinitionId(processDefinition.getId());
@@ -168,6 +171,7 @@ public class WorkflowServiceImpl implements WorkflowService {
     @Transactional(rollbackFor = Exception.class)
     public String deployPresetBpmn(String fileName, String processName) {
         try {
+            if (!getPresetBpmnFiles().contains(fileName)) throw new IllegalArgumentException("请选择预置流程");
             // 1. 读取预置的BPMN文件
             PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver();
             Resource resource = resolver.getResource("classpath:processes/" + fileName);
@@ -197,6 +201,7 @@ public class WorkflowServiceImpl implements WorkflowService {
             log.info("获取流程定义成功，流程KEY：{}，流程ID：{}", 
                     processDefinition.getKey(), processDefinition.getId());
             
+            syncImportedNodes(processDefinition, List.of());
             // 4. 保存或更新流程定义扩展信息
             log.info("开始保存流程定义扩展信息到process_definition_info表...");
             
@@ -208,6 +213,7 @@ public class WorkflowServiceImpl implements WorkflowService {
             if (existingInfo != null) {
                 log.info("更新现有流程定义记录，流程KEY：{}", processDefinition.getKey());
                 // 更新现有记录
+                existingInfo.setDescription("文件部署");
                 existingInfo.setProcessName(processName);
                 existingInfo.setDeploymentId(deployment.getId());
                 existingInfo.setProcessDefinitionId(processDefinition.getId());
@@ -269,7 +275,6 @@ public class WorkflowServiceImpl implements WorkflowService {
             }
             
             // 3. 保存或更新流程定义扩展信息
-            ProcessDefinitionInfo definitionInfo;
             ProcessDefinitionInfo existingInfo = definitionInfoMapper.selectOne(
                     new LambdaQueryWrapper<ProcessDefinitionInfo>()
                             .eq(ProcessDefinitionInfo::getProcessKey, processDefinition.getKey())
@@ -285,10 +290,9 @@ public class WorkflowServiceImpl implements WorkflowService {
                 existingInfo.setVersion(processDefinition.getVersion());
                 existingInfo.setStatus(1); // 激活状态
                 definitionInfoMapper.updateById(existingInfo);
-                definitionInfo = existingInfo;
             } else {
                 // 新建记录
-                definitionInfo = new ProcessDefinitionInfo();
+                ProcessDefinitionInfo definitionInfo = new ProcessDefinitionInfo();
                 definitionInfo.setProcessKey(processDefinition.getKey());
                 definitionInfo.setProcessName(request.getProcessName());
                 definitionInfo.setCategory(request.getCategory());
@@ -300,21 +304,8 @@ public class WorkflowServiceImpl implements WorkflowService {
                 definitionInfoMapper.insert(definitionInfo);
             }
             
-            // 4. 保存节点配置
-            if (request.getNodes() != null && !request.getNodes().isEmpty()) {
-                // 先删除旧的节点配置
-                nodeMapper.delete(new LambdaQueryWrapper<ProcessNode>()
-                        .eq(ProcessNode::getProcessKey, processDefinition.getKey()));
-                
-                // 插入新的节点配置
-                for (ProcessNodeDTO nodeDTO : request.getNodes()) {
-                    ProcessNode node = new ProcessNode();
-                    BeanUtils.copyProperties(nodeDTO, node);
-                    node.setProcessKey(processDefinition.getKey());
-                    nodeMapper.insert(node);
-                }
-            }
-            
+            syncImportedNodes(processDefinition, request.getNodes());
+
             log.info("流程部署成功，流程KEY：{}，版本：{}", processDefinition.getKey(), processDefinition.getVersion());
             return deployment.getId();
             
@@ -324,10 +315,44 @@ public class WorkflowServiceImpl implements WorkflowService {
         }
     }
     
+    // 以实际部署的模型为准，文件导入与在线设计共用同一套节点元数据。
+    private void syncImportedNodes(ProcessDefinition definition, List<ProcessNodeDTO> options) {
+        String key = definition.getKey();
+        nodeMapper.delete(new LambdaQueryWrapper<ProcessNode>().eq(ProcessNode::getProcessKey, key));
+        for (ProcessNode node : modelNodes(definition.getId(), key, options)) nodeMapper.insert(node);
+    }
+
+    private List<ProcessNode> modelNodes(String definitionId, String key, List<ProcessNodeDTO> options) {
+        List<ProcessNode> result = new ArrayList<>();
+        int order = 0;
+        for (UserTask task : repositoryService.getBpmnModel(definitionId).getMainProcess()
+                .findFlowElementsOfType(UserTask.class)) {
+            ProcessNode node = new ProcessNode();
+            if (options != null) {
+                options.stream().filter(o -> task.getId().equals(o.getNodeKey())).findFirst()
+                        .ifPresent(o -> BeanUtils.copyProperties(o, node, "id"));
+            }
+            node.setProcessKey(key);
+            node.setNodeKey(task.getId());
+            node.setNodeName(StringUtils.hasText(task.getName()) ? task.getName() : task.getId());
+            node.setNodeType("user_task");
+            node.setNodeOrder(++order);
+            String assignee = task.getAssignee();
+            if (assignee != null && node.getAssigneeType() == null) {
+                node.setAssigneeType("${deptManager}".equals(assignee) ? "dept_leader"
+                        : assignee.startsWith("${") ? "role" : "user");
+                node.setAssigneeConfig(assignee);
+            }
+            result.add(node);
+        }
+        return result;
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void deleteDeployment(String deploymentId, boolean cascade) {
         try {
+            if (cascade) throw new IllegalArgumentException("请保留已有申请的流程记录，使用暂停功能");
             // 1. 删除流程部署
             repositoryService.deleteDeployment(deploymentId, cascade);
             
@@ -393,19 +418,7 @@ public class WorkflowServiceImpl implements WorkflowService {
         
         ProcessDefinitionDTO dto = convertToDTO(info);
         
-        // 加载节点配置
-        List<ProcessNode> nodes = nodeMapper.selectList(
-                new LambdaQueryWrapper<ProcessNode>()
-                        .eq(ProcessNode::getProcessKey, processKey)
-                        .orderByAsc(ProcessNode::getNodeOrder)
-        );
-        
-        List<ProcessNodeDTO> nodeDTOs = nodes.stream()
-                .map(this::convertNodeToDTO)
-                .collect(Collectors.toList());
-        
-        dto.setNodes(nodeDTOs);
-        
+        dto.setNodes(getProcessNodes(processKey));
         return dto;
     }
     
@@ -418,6 +431,10 @@ public class WorkflowServiceImpl implements WorkflowService {
                         .orderByAsc(ProcessNode::getNodeOrder)
         );
         
+        if (nodes.isEmpty()) {
+            var info = getProcessInfoByKey(processKey);
+            nodes = modelNodes(info.getProcessDefinitionId(), processKey, List.of());
+        }
         return nodes.stream()
                 .map(this::convertNodeToDTO)
                 .collect(Collectors.toList());
@@ -512,6 +529,16 @@ public class WorkflowServiceImpl implements WorkflowService {
                 .collect(Collectors.toList());
     }
     
+    // 金额决定审批分支，读不到原单时必须回滚。
+    private double applicationAmount(String key, String businessKey) {
+        Long id = Long.valueOf(businessKey);
+        return switch (key) {
+            case "businessTripProcess" -> businessTripMapper.selectById(id).getTotalAmount().doubleValue();
+            case "pettyCashProcess" -> pettyCashMapper.selectById(id).getAmount().doubleValue();
+            default -> throw new IllegalArgumentException("未知申请类型");
+        };
+    }
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public String startProcess(String processKey, String businessKey, Long userId, Long deptId) {
@@ -572,39 +599,11 @@ public class WorkflowServiceImpl implements WorkflowService {
                 variables.put("generalManager", "1");
             }
             
-            // 3. 根据流程类型设置业务变量
-            if (processKey.contains("pettyCash") || processKey.contains("cash")) {
-                // 备用金流程，需要设置 amount 变量
-                try {
-                    Long businessId = Long.parseLong(businessKey);
-                    PettyCash pettyCash = pettyCashMapper.selectById(businessId);
-                    if (pettyCash != null && pettyCash.getAmount() != null) {
-                        // 确保使用正确的数值类型进行比较
-                        variables.put("amount", pettyCash.getAmount().doubleValue());
-                        log.info("设置备用金金额：{}", pettyCash.getAmount());
-                    } else {
-                        log.warn("未找到备用金申请或金额为空");
-                        variables.put("amount", 0.0);
-                    }
-                } catch (Exception e) {
-                    log.error("获取备用金信息失败", e);
-                    variables.put("amount", 0.0);
-                }
-            } else if (processKey.contains("businessTrip") || processKey.contains("trip")) {
-                // 出差流程，可以设置相关变量（如果需要）
-                try {
-                    Long businessId = Long.parseLong(businessKey);
-                    BusinessTrip businessTrip = businessTripMapper.selectById(businessId);
-                    if (businessTrip != null && businessTrip.getTotalAmount() != null) {
-                        // 确保使用正确的数值类型进行比较
-                        variables.put("amount", businessTrip.getTotalAmount().doubleValue());
-                        log.info("设置出差总金额：{}", businessTrip.getTotalAmount());
-                    }
-                } catch (Exception e) {
-                    log.error("获取出差信息失败", e);
-                }
-            }
-            
+            SysUser hr = sysUserMapper.selectUserByRoleCode("HR_MANAGER");
+            variables.put("hrManager", hr == null ? "1" : hr.getId().toString());
+
+            variables.put("amount", applicationAmount(processKey, businessKey));
+
             // 4. 启动流程实例
             org.flowable.engine.runtime.ProcessInstance processInstance = runtimeService
                     .startProcessInstanceByKey(processKey, businessKey, variables);
@@ -622,15 +621,18 @@ public class WorkflowServiceImpl implements WorkflowService {
     
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void completeTask(String taskId, String comment, boolean approved) {
+    public void completeTask(String taskId, String comment, boolean approved, String expectedKey) {
         try {
             // 1. 获取任务信息
             org.flowable.task.api.Task task = taskService.createTaskQuery()
                     .taskId(taskId)
+                    .taskAssignee(cn.dev33.satoken.stp.StpUtil.getLoginIdAsString())
+                    .processDefinitionKey(expectedKey)
+                    .active()
                     .singleResult();
             
             if (task == null) {
-                throw new RuntimeException("任务不存在：" + taskId);
+                throw new RuntimeException("当前用户没有此待办，任务可能已处理");
             }
             
             // 2. 获取当前用户信息
@@ -646,6 +648,9 @@ public class WorkflowServiceImpl implements WorkflowService {
             String businessKey = processInstance.getBusinessKey();
             String processKey = task.getProcessDefinitionId().split(":")[0];
             
+            if (!approved && !StringUtils.hasText(comment)) {
+                throw new IllegalArgumentException("请填写驳回原因");
+            }
             // 4. 保存审批意见
             ApprovalOpinion opinion = new ApprovalOpinion();
             opinion.setBusinessId(Long.parseLong(businessKey));
@@ -696,39 +701,8 @@ public class WorkflowServiceImpl implements WorkflowService {
                 variables.put("generalManager", "1");
             }
             
-            // 设置业务变量（amount）- 在处理任何任务时都设置，确保变量在整个流程中可用
-            if (processKey.contains("pettyCash") || processKey.contains("cash")) {
-                // 备用金流程，需要设置 amount 变量
-                try {
-                    Long businessId = Long.parseLong(businessKey);
-                    PettyCash pettyCash = pettyCashMapper.selectById(businessId);
-                    if (pettyCash != null && pettyCash.getAmount() != null) {
-                        // 确保使用正确的数值类型进行比较
-                        variables.put("amount", pettyCash.getAmount().doubleValue());
-                        log.info("设置备用金金额：{}", pettyCash.getAmount());
-                    } else {
-                        log.warn("未找到备用金申请或金额为空");
-                        variables.put("amount", 0.0);
-                    }
-                } catch (Exception e) {
-                    log.error("获取备用金信息失败", e);
-                    variables.put("amount", 0.0);
-                }
-            } else if (processKey.contains("businessTrip") || processKey.contains("trip")) {
-                // 出差流程，设置 amount 变量
-                try {
-                    Long businessId = Long.parseLong(businessKey);
-                    BusinessTrip businessTrip = businessTripMapper.selectById(businessId);
-                    if (businessTrip != null && businessTrip.getTotalAmount() != null) {
-                        // 确保使用正确的数值类型进行比较
-                        variables.put("amount", businessTrip.getTotalAmount().doubleValue());
-                        log.info("设置出差总金额：{}", businessTrip.getTotalAmount());
-                    }
-                } catch (Exception e) {
-                    log.error("获取出差信息失败", e);
-                }
-            }
-            
+            variables.put("amount", applicationAmount(processKey, businessKey));
+
             // 6. 完成任务
             taskService.complete(taskId, variables);
             
@@ -760,7 +734,15 @@ public class WorkflowServiceImpl implements WorkflowService {
     }
     
     @Override
-    public Page<TaskVO> getUserTasks(Long userId, Integer current, Integer size) {
+    public Map<String, Long> pendingCounts(Long userId) {
+        return Map.of("trip", taskService.createTaskQuery().taskAssignee(userId.toString())
+                        .processDefinitionKey("businessTripProcess").active().count(),
+                "cash", taskService.createTaskQuery().taskAssignee(userId.toString())
+                        .processDefinitionKey("pettyCashProcess").active().count());
+    }
+
+    @Override
+    public Page<TaskVO> getUserTasks(Long userId, Integer current, Integer size, String filterKey) {
         try {
             Page<TaskVO> resultPage = new Page<>(current, size);
             
@@ -771,7 +753,7 @@ public class WorkflowServiceImpl implements WorkflowService {
                     .orderByTaskCreateTime()
                     .desc();
             
-            // 分页查询
+            if (filterKey != null) taskQuery.processDefinitionKey(filterKey);
             long total = taskQuery.count();
             int firstResult = (current - 1) * size;
             List<org.flowable.task.api.Task> tasks = taskQuery.listPage(firstResult, size);
@@ -829,105 +811,35 @@ public class WorkflowServiceImpl implements WorkflowService {
     }
     
     @Override
-    public Page<TaskVO> getUserHistoryTasks(Long userId, Integer current, Integer size) {
+    public Page<TaskVO> getUserHistoryTasks(Long userId, Integer current, Integer size, String filterKey) {
         try {
             Page<TaskVO> resultPage = new Page<>(current, size);
             
             // 1. 查询用户已办任务历史
-            Object historyTaskQuery = historyService.createHistoricTaskInstanceQuery()
+            var query = historyService.createHistoricTaskInstanceQuery()
                     .taskAssignee(userId.toString())
                     .finished()
-                    .orderByHistoricTaskInstanceEndTime()
-                    .desc();
-            
-            // 分页查询
-            long total = (Long) historyTaskQuery.getClass().getMethod("count").invoke(historyTaskQuery);
-            int firstResult = (current - 1) * size;
-            
-            @SuppressWarnings("unchecked")
-            List<Object> historyTasks = (List<Object>) historyTaskQuery.getClass()
-                    .getMethod("listPage", int.class, int.class)
-                    .invoke(historyTaskQuery, firstResult, size);
-            
-            // 2. 转换为VO
+                    .orderByHistoricTaskInstanceEndTime().desc();
+            if (filterKey != null) query.processDefinitionKey(filterKey);
+            long total = query.count();
             List<TaskVO> taskVOList = new ArrayList<>();
-            for (Object historyTask : historyTasks) {
+            for (HistoricTaskInstance task : query.listPage((current - 1) * size, size)) {
                 TaskVO vo = new TaskVO();
-                
-                // 使用反射获取历史任务属性
-                String taskId = (String) historyTask.getClass().getMethod("getId").invoke(historyTask);
-                String taskName = (String) historyTask.getClass().getMethod("getName").invoke(historyTask);
-                Object endTimeObj = historyTask.getClass().getMethod("getEndTime").invoke(historyTask);
-                
-                vo.setTaskId(taskId);
-                vo.setTaskName(taskName);
-                if (endTimeObj != null) {
-                    java.util.Date endTime = (java.util.Date) endTimeObj;
-                    vo.setApproveTime(endTime.toInstant()
-                            .atZone(java.time.ZoneId.systemDefault())
-                            .toLocalDateTime());
+                vo.setTaskId(task.getId());
+                vo.setTaskName(task.getName());
+                vo.setApproveTime(toLocalDateTime(task.getEndTime()));
+                var instance = historyService.createHistoricProcessInstanceQuery()
+                        .processInstanceId(task.getProcessInstanceId()).singleResult();
+                if (instance != null) {
+                    String key = task.getProcessDefinitionId().split(":")[0];
+                    vo.setBusinessKey(instance.getBusinessKey());
+                    vo.setProcessKey(key);
+                    vo.setProcessName(instance.getProcessDefinitionName());
+                    fillBusinessInfo(vo, instance.getBusinessKey(), key);
                 }
-                
-                // 获取流程实例信息
-                Object processInstance = runtimeService
-                        .createProcessInstanceQuery()
-                        .processInstanceId((String) historyTask.getClass().getMethod("getProcessInstanceId").invoke(historyTask))
-                        .singleResult();
-                
-                // 如果流程实例还存在（未结束），则从运行时获取信息
-                if (processInstance != null) {
-                    String businessKey = (String) processInstance.getClass().getMethod("getBusinessKey").invoke(processInstance);
-                    vo.setBusinessKey(businessKey);
-                    
-                    // 获取流程定义KEY
-                    String processDefId = (String) processInstance.getClass().getMethod("getProcessDefinitionId").invoke(processInstance);
-                    String processKey = processDefId.split(":")[0];
-                    vo.setProcessKey(processKey);
-                    
-                    // 获取流程名称
-                    ProcessDefinitionInfo info = definitionInfoMapper.selectOne(
-                            new LambdaQueryWrapper<ProcessDefinitionInfo>()
-                                    .eq(ProcessDefinitionInfo::getProcessKey, processKey)
-                    );
-                    if (info != null) {
-                        vo.setProcessName(info.getProcessName());
-                    }
-                    
-                    // 填充业务信息
-                    fillBusinessInfo(vo, businessKey, processKey);
-                } else {
-                    // 如果流程实例已结束，从历史记录中获取信息
-                    Object historicProcessInstance = historyService
-                            .createHistoricProcessInstanceQuery()
-                            .processInstanceId((String) historyTask.getClass().getMethod("getProcessInstanceId").invoke(historyTask))
-                            .singleResult();
-                    
-                    if (historicProcessInstance != null) {
-                        String businessKey = (String) historicProcessInstance.getClass().getMethod("getBusinessKey").invoke(historicProcessInstance);
-                        vo.setBusinessKey(businessKey);
-                        
-                        // 获取流程定义KEY
-                        String processDefId = (String) historicProcessInstance.getClass().getMethod("getProcessDefinitionId").invoke(historicProcessInstance);
-                        String processKey = processDefId.split(":")[0];
-                        vo.setProcessKey(processKey);
-                        
-                        // 获取流程名称
-                        ProcessDefinitionInfo info = definitionInfoMapper.selectOne(
-                                new LambdaQueryWrapper<ProcessDefinitionInfo>()
-                                        .eq(ProcessDefinitionInfo::getProcessKey, processKey)
-                        );
-                        if (info != null) {
-                            vo.setProcessName(info.getProcessName());
-                        }
-                        
-                        // 填充业务信息
-                        fillBusinessInfo(vo, businessKey, processKey);
-                    }
-                }
-                
                 taskVOList.add(vo);
             }
-            
+
             resultPage.setRecords(taskVOList);
             resultPage.setTotal(total);
             
@@ -943,30 +855,23 @@ public class WorkflowServiceImpl implements WorkflowService {
      * 更新业务状态
      */
     private void updateBusinessStatus(String businessKey, String processKey, boolean approved) {
-        try {
-            Long businessId = Long.parseLong(businessKey);
-            int status = approved ? 2 : 3; // 2-已通过，3-已驳回
-            
-            if (processKey.contains("businessTrip") || processKey.contains("trip")) {
-                // 更新出差申请状态
-                BusinessTrip trip = businessTripMapper.selectById(businessId);
-                if (trip != null) {
-                    trip.setStatus(status);
-                    businessTripMapper.updateById(trip);
-                }
-            } else if (processKey.contains("pettyCash") || processKey.contains("cash")) {
-                // 更新备用金申请状态
-                PettyCash cash = pettyCashMapper.selectById(businessId);
-                if (cash != null) {
-                    cash.setStatus(status);
-                    pettyCashMapper.updateById(cash);
-                }
-            }
-        } catch (Exception e) {
-            log.error("更新业务状态失败", e);
+        Long id = Long.valueOf(businessKey);
+        int status = approved ? 2 : 3;
+        int changed;
+        if ("businessTripProcess".equals(processKey)) {
+            BusinessTrip update = new BusinessTrip();
+            update.setStatus(status);
+            changed = businessTripMapper.update(update, new LambdaQueryWrapper<BusinessTrip>()
+                    .eq(BusinessTrip::getId, id).eq(BusinessTrip::getStatus, 1));
+        } else {
+            PettyCash update = new PettyCash();
+            update.setStatus(status);
+            changed = pettyCashMapper.update(update, new LambdaQueryWrapper<PettyCash>()
+                    .eq(PettyCash::getId, id).eq(PettyCash::getStatus, 1));
         }
+        if (changed != 1) throw new IllegalStateException("申请状态已变化，审批已回滚");
     }
-    
+
     /**
      * 填充业务信息
      */
@@ -979,6 +884,7 @@ public class WorkflowServiceImpl implements WorkflowService {
                 vo.setBusinessType("business_trip");
                 BusinessTrip trip = businessTripMapper.selectById(businessId);
                 if (trip != null) {
+                    vo.setStatus(trip.getStatus());
                     vo.setApplyNo(trip.getApplyNo());
                     vo.setReason(trip.getReason());
                     vo.setApplicantId(trip.getUserId());
@@ -1008,6 +914,7 @@ public class WorkflowServiceImpl implements WorkflowService {
                 vo.setBusinessType("petty_cash");
                 PettyCash cash = pettyCashMapper.selectById(businessId);
                 if (cash != null) {
+                    vo.setStatus(cash.getStatus());
                     vo.setApplyNo(cash.getApplyNo());
                     vo.setReason(cash.getReason());
                     vo.setApplicantId(cash.getUserId());
@@ -1097,6 +1004,7 @@ public class WorkflowServiceImpl implements WorkflowService {
             if (cash == null) {
                 return vo;
             }
+            access.requireReader(cash.getUserId(), cash.getProcessInstanceId());
             processInstanceId = cash.getProcessInstanceId();
             status = cash.getStatus();
             applyNo = cash.getApplyNo();
@@ -1106,6 +1014,7 @@ public class WorkflowServiceImpl implements WorkflowService {
             if (trip == null) {
                 return vo;
             }
+            access.requireReader(trip.getUserId(), trip.getProcessInstanceId());
             processInstanceId = trip.getProcessInstanceId();
             status = trip.getStatus();
             applyNo = trip.getApplyNo();
@@ -1131,7 +1040,7 @@ public class WorkflowServiceImpl implements WorkflowService {
 
         // 按 BPMN 顺序构建完整节点轨迹
         List<WorkflowProgressVO.ProgressNode> nodes = new ArrayList<>();
-        List<UserTask> userTasks = getUserTasksInOrder(processKey);
+        List<UserTask> userTasks = getUserTasksInOrder(processKey, processInstanceId);
         for (int i = 0; i < userTasks.size(); i++) {
             UserTask userTask = userTasks.get(i);
             WorkflowProgressVO.ProgressNode node = new WorkflowProgressVO.ProgressNode();
@@ -1241,13 +1150,20 @@ public class WorkflowServiceImpl implements WorkflowService {
     /**
      * 从 BPMN 模型按流转顺序提取 userTask 节点
      */
-    private List<UserTask> getUserTasksInOrder(String processKey) {
+    private List<UserTask> getUserTasksInOrder(String processKey, String instanceId) {
         List<UserTask> result = new ArrayList<>();
         try {
-            ProcessDefinition definition = repositoryService.createProcessDefinitionQuery()
-                    .processDefinitionKey(processKey)
-                    .latestVersion()
-                    .singleResult();
+            // 已发起的申请始终按当时的流程版本展示。
+            var query = repositoryService.createProcessDefinitionQuery();
+            if (StringUtils.hasText(instanceId)) {
+                var historic = historyService.createHistoricProcessInstanceQuery()
+                        .processInstanceId(instanceId).singleResult();
+                if (historic == null) return result;
+                query.processDefinitionId(historic.getProcessDefinitionId());
+            } else {
+                query.processDefinitionKey(processKey).latestVersion();
+            }
+            ProcessDefinition definition = query.singleResult();
             if (definition == null) {
                 return result;
             }

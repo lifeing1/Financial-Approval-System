@@ -5,7 +5,10 @@
       <n-data-table
         :columns="columns"
         :data="tableData"
+        remote
+        :scroll-x="1050"
         :pagination="pagination"
+        @update:page-size="handleSizeChange"
         :loading="loading"
         @update:page="handlePageChange"
       />
@@ -16,11 +19,12 @@
       v-model:show="showDetailModal"
       preset="card"
       title="备用金申请详情"
-      style="width: 700px"
+      style="width: min(700px, 94vw); max-height: 94dvh"
+      :content-style="{ overflowY: 'auto', minHeight: 0 }"
       :bordered="false"
     >
       <n-spin :show="detailLoading">
-        <n-descriptions v-if="detailData" :column="2" bordered>
+        <n-descriptions v-if="detailData" :column="2" label-placement="left" bordered>
           <n-descriptions-item label="申请编号">
             {{ detailData.applyNo }}
           </n-descriptions-item>
@@ -34,9 +38,12 @@
             <span style="color: #18a058; font-weight: 600;">¥{{ detailData.amount || 0 }}</span>
           </n-descriptions-item>
 
-<!--          <n-descriptions-item label="使用期限">-->
-<!--            {{ detailData.usePeriod || '-' }}-->
-<!--          </n-descriptions-item>-->
+          <n-descriptions-item label="使用期限">
+            {{ detailData.usePeriod || '—' }}
+          </n-descriptions-item>
+          <n-descriptions-item label="还款计划" :span="2">
+            {{ detailData.repaymentPlan || '—' }}
+          </n-descriptions-item>
           <n-descriptions-item v-if="detailData.remark" label="备注" :span="2">
             {{ detailData.remark }}
           </n-descriptions-item>
@@ -64,6 +71,7 @@
 </template>
 
 <script setup>
+import { usePagedList } from '@/composables/usePagedList'
 import { ref, h, onMounted } from 'vue'
 import { 
   NCard,
@@ -80,19 +88,12 @@ import {
 import { getDoneList, getDetailWithUserInfo } from '@/api/pettyCash'
 
 const message = useMessage()
-const loading = ref(false)
-const tableData = ref([])
 const showDetailModal = ref(false)
 const detailLoading = ref(false)
 const detailData = ref(null)
 
-const pagination = ref({
-  page: 1,
-  pageSize: 10,
-  itemCount: 0,
-  showSizePicker: true,
-  pageSizes: [10, 20, 50]
-})
+const { loading, tableData, pagination, loadData, handlePageChange, handleSizeChange } =
+  usePagedList(getDoneList)
 
 const getStatusTag = (status) => {
   const map = {
@@ -184,7 +185,7 @@ const formatDateTime = (dateTime) => {
 }
 
 const columns = [
-  { title: '申请编号', key: 'applyNo', width: 180 },
+  { title: '申请编号', key: 'applyNo', width: 226, ellipsis: { tooltip: true } },
   { title: '申请人', key: 'userName', width: 100 },
   { title: '部门', key: 'deptName', width: 120 },
   { title: '申请事由', key: 'reason', ellipsis: { tooltip: true } },
@@ -207,6 +208,7 @@ const columns = [
   {
     title: '操作',
     key: 'actions',
+    fixed: 'right',
     width: 100,
     render: (row) => {
       return h(NButton, { size: 'small', onClick: () => handleView(row.id) }, { default: () => '查看' })
@@ -214,23 +216,6 @@ const columns = [
   }
 ]
 
-const loadData = async () => {
-  try {
-    loading.value = true
-    const res = await getDoneList({ current: pagination.value.page, size: pagination.value.pageSize })
-    tableData.value = res.data.records
-    pagination.value.itemCount = res.data.total
-  } catch (error) {
-    console.error('加载数据失败：', error)
-  } finally {
-    loading.value = false
-  }
-}
-
-const handlePageChange = (page) => {
-  pagination.value.page = page
-  loadData()
-}
 
 const handleView = async (id) => {
   try {

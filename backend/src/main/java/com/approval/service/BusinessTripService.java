@@ -27,7 +27,7 @@ public interface BusinessTripService {
     /**
      * 获取我的申请列表
      */
-    IPage<BusinessTripVO> getMyApplyList(Page<BusinessTrip> page, Integer status);
+    IPage<BusinessTripVO> getMyApplyList(Page<BusinessTrip> page, Integer status, String keyword);
     
     /**
      * 获取待办列表

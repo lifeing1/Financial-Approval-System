@@ -59,15 +59,12 @@
         <div class="topbar__right">
           <div class="today-chip">{{ today }}</div>
           <n-divider vertical />
-          <n-tooltip trigger="hover">
-            <template #trigger>
-              <button class="icon-btn">
+          <n-dropdown trigger="click" :options="pendingOptions" @select="key => router.push(key)" @update:show="open => open && refreshPending()">
+              <button class="icon-btn" aria-label="查看待办审批">
                 <n-icon :component="NotificationsOutline" :size="20" />
-                <span class="icon-btn__dot"></span>
+                <span v-if="pending && pending.trip + pending.cash > 0" class="icon-btn__dot"></span>
               </button>
-            </template>
-            暂无新消息
-          </n-tooltip>
+          </n-dropdown>
           <n-dropdown trigger="click" :options="userOptions" @select="handleUserAction">
             <div class="user-chip">
               <div class="user-chip__avatar">
@@ -75,7 +72,7 @@
               </div>
               <div class="user-chip__info">
                 <div class="user-chip__name">{{ userStore.userInfo?.realName || '用户' }}</div>
-                <div class="user-chip__role">{{ userStore.userInfo?.roleName || '审批系统' }}</div>
+                <div class="user-chip__role">{{ userStore.userInfo?.roles?.join(' · ') || '审批系统' }}</div>
               </div>
               <n-icon :component="ChevronForwardOutline" :size="14" class="user-chip__arrow" />
             </div>
@@ -96,7 +93,8 @@
 </template>
 
 <script setup>
-import { ref, computed, h, onMounted } from 'vue'
+import { ref, computed, h, onMounted, onUnmounted } from 'vue'
+import { getPendingCounts } from '@/api/workflow'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import {
@@ -110,7 +108,6 @@ import {
   NDivider,
   NDropdown,
   NIcon,
-  NTooltip,
   darkTheme,
   useDialog,
   useMessage
@@ -137,7 +134,7 @@ const dialog = useDialog()
 const message = useMessage()
 
 const collapsed = ref(window.innerWidth < 900)
-const activeKey = ref(route.path)
+const activeKey = computed(() => route.path)
 
 const currentRoute = computed(() => route.meta.title || '工作台')
 const today = computed(() =>
@@ -153,19 +150,19 @@ const menuThemeOverrides = {
     primaryColorSuppl: '#818CF8',
     borderRadius: '10px'
   },
-  Menu: {
-    itemColor: '#111827',
-    itemColorHover: '#1E293B',
-    itemColorActive: '#312E81',
-    itemTextColor: '#CBD5E1',
-    itemTextColorHover: '#FFFFFF',
-    itemTextColorActive: '#FFFFFF',
-    itemIconColor: '#94A3B8',
-    itemIconColorHover: '#E2E8F0',
-    itemIconColorActive: '#A5B4FC',
-    itemBorderRadius: '10px',
-    itemHeight: '44px'
-  }
+  itemColor: '#111827',
+  itemColorHover: '#1E293B',
+  itemColorActive: '#312E81',
+  itemTextColor: '#CBD5E1',
+  itemTextColorHover: '#FFFFFF',
+  itemTextColorActive: '#FFFFFF',
+  itemIconColor: '#94A3B8',
+  itemIconColorHover: '#E2E8F0',
+  itemIconColorActive: '#A5B4FC',
+  itemBorderRadius: '10px',
+  itemHeight: '44px',
+  itemTextColorChildActive: '#a5b4fc',
+  arrowColor: '#94a3b8'
 }
 
 // 图标映射
@@ -224,8 +221,32 @@ const loadMenus = async () => {
   }
 }
 
+const pending = ref(null)
+const pendingOptions = computed(() => [
+  { key: '/business-trip/todo', label: '出差待办　' + (pending.value?.trip ?? '—') },
+  { key: '/petty-cash/todo', label: '备用金待办　' + (pending.value?.cash ?? '—') }
+])
+let pendingRequest = 0
+const refreshPending = async () => {
+  if (document.hidden) return
+  const id = ++pendingRequest
+  try {
+    const { data } = await getPendingCounts()
+    if (id === pendingRequest) pending.value = data
+  } catch {
+    if (id === pendingRequest) pending.value = null
+  }
+}
+
 onMounted(() => {
   loadMenus()
+  refreshPending()
+  window.addEventListener('approval-updated', refreshPending)
+  document.addEventListener('visibilitychange', refreshPending)
+})
+onUnmounted(() => {
+  window.removeEventListener('approval-updated', refreshPending)
+  document.removeEventListener('visibilitychange', refreshPending)
 })
 
 // 用户下拉菜单
@@ -243,7 +264,6 @@ const userOptions = [
 ]
 
 const handleMenuSelect = (key) => {
-  activeKey.value = key
 
   if (!key || key === 'null') {
     console.error('Invalid menu key:', key)
@@ -342,7 +362,7 @@ const handleUserAction = async (key) => {
   margin-top: 2px;
   font-size: 9px;
   letter-spacing: 0.16em;
-  color: #64748b;
+  color: #94a3b8;
   font-weight: 600;
 }
 
@@ -351,7 +371,7 @@ const handleUserAction = async (key) => {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.14em;
-  color: #475569;
+  color: #94a3b8;
   text-transform: uppercase;
 }
 
@@ -369,7 +389,7 @@ const handleUserAction = async (key) => {
   align-items: center;
   gap: 8px;
   font-size: 11px;
-  color: #475569;
+  color: #94a3b8;
   white-space: nowrap;
 }
 

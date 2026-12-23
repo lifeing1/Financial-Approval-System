@@ -50,9 +50,10 @@ public class BusinessTripController {
     @GetMapping("/my")
     public Result<?> getMyList(@RequestParam(defaultValue = "1") Integer current,
                               @RequestParam(defaultValue = "10") Integer size,
-                              @RequestParam(required = false) Integer status) {
+                              @RequestParam(required = false) Integer status,
+                              @RequestParam(required = false) String keyword) {
         Page<com.approval.entity.BusinessTrip> page = new Page<>(current, size);
-        return Result.success(businessTripService.getMyApplyList(page, status));
+        return Result.success(businessTripService.getMyApplyList(page, status, keyword));
     }
     
     /**

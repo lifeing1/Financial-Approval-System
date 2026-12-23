@@ -25,6 +25,7 @@ public class FileController {
     
     private final FileService fileService;
     private final OssUtil ossUtil;
+    private final com.approval.mapper.AttachmentMapper attachments;
     
     /**
      * 上传文件到OSS
@@ -41,14 +42,12 @@ public class FileController {
             
             // 验证文件类型（只允许图片和PDF）
             String originalFilename = file.getOriginalFilename();
-            if (originalFilename != null) {
-                String extension = originalFilename.substring(originalFilename.lastIndexOf(".")).toLowerCase();
-                if (!".jpg".equals(extension) && !".jpeg".equals(extension) 
-                        && !".png".equals(extension) && !".pdf".equals(extension)) {
-                    return Result.error("只允许上传图片（jpg/jpeg/png）或PDF文件");
-                }
+            if (originalFilename == null || !originalFilename.contains(".")) return Result.error("缺少文件后缀");
+            String extension = originalFilename.substring(originalFilename.lastIndexOf(".")).toLowerCase();
+            if (!java.util.Set.of(".jpg", ".jpeg", ".png", ".pdf").contains(extension)) {
+                return Result.error("只允许上传图片（jpg/jpeg/png）或PDF文件");
             }
-            
+
             String fileUrl = ossUtil.uploadFile(file, folder);
             return Result.success(fileUrl);
         } catch (Exception e) {
@@ -59,10 +58,13 @@ public class FileController {
     /**
      * 从 OSS 删除文件
      */
-    @Operation(summary = "从DOSS删除文件")
+    @Operation(summary = "清理未引用的 OSS 文件")
+    @cn.dev33.satoken.annotation.SaCheckRole("SUPER_ADMIN")
     @DeleteMapping("/delete-oss")
     public Result<?> deleteFromOss(@RequestParam("fileUrl") String fileUrl) {
         try {
+            if (attachments.exists(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<com.approval.entity.Attachment>()
+                    .eq("file_path", fileUrl))) return Result.error("文件仍被申请引用");
             ossUtil.deleteFile(fileUrl);
             return Result.success("删除成功");
         } catch (Exception e) {

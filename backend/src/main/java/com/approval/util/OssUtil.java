@@ -87,8 +87,8 @@ public class OssUtil {
      * @param fileUrl 文件URL
      */
     public void deleteFile(String fileUrl) {
-        if (fileUrl == null || fileUrl.isEmpty()) {
-            return;
+        if (fileUrl == null || !fileUrl.startsWith(ossProperties.getBaseUrl() + "/")) {
+            throw new IllegalArgumentException("无效的存储地址");
         }
         
         OSS ossClient = null;
@@ -101,14 +101,14 @@ public class OssUtil {
             );
             
             // 从URL中提取文件路径
-            String fileName = fileUrl.replace(ossProperties.getBaseUrl() + "/", "");
+            String fileName = fileUrl.substring(ossProperties.getBaseUrl().length() + 1);
             
             // 删除文件
             ossClient.deleteObject(ossProperties.getBucketName(), fileName);
             log.info("文件删除成功：{}", fileUrl);
             
         } catch (Exception e) {
-            log.error("文件删除失败", e);
+            throw new IllegalStateException("文件删除失败", e);
         } finally {
             if (ossClient != null) {
                 ossClient.shutdown();

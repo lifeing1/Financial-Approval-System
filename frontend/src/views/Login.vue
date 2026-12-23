@@ -96,7 +96,7 @@
           </n-button>
         </n-form>
 
-        <div class="demo-section">
+        <div v-if="demoAccounts.length" class="demo-section">
           <div class="demo-section__title"><span></span>演示账号 · 点击快速填入<span></span></div>
           <div class="demo-grid">
             <button
@@ -171,11 +171,11 @@ const rules = {
   }
 }
 
-const demoAccounts = [
+const demoAccounts = import.meta.env.DEV ? [
   { label: '超级管理员', username: 'admin', password: '123456', color: '#4f46e5' },
-  { label: '部门负责人', username: 'zhangsan', password: '123456', color: '#0ea5e9' },
+  { label: '部门负责人', username: 'tech_mgr', password: '123456', color: '#0ea5e9' },
   { label: '普通员工', username: 'wangwu', password: '123456', color: '#10b981' }
-]
+] : []
 
 const fillDemo = (account) => {
   formData.username = account.username

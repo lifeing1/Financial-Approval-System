@@ -37,5 +37,5 @@ public class BusinessTripDTO {
     
     private String remark;
     
-    private List<TripExpenseDTO> expenses;
+    private List<@NotNull @jakarta.validation.Valid TripExpenseDTO> expenses;
 }

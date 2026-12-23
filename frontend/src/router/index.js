@@ -74,25 +74,25 @@ const routes = [
         path: '/workflow/list',
         name: 'WorkflowList',
         component: () => import('@/views/workflow/List.vue'),
-        meta: { title: '流程管理', permission: 'admin' }
+        meta: { title: '流程管理', permission: 'workflow_list' }
       },
       {
         path: '/statistics/business-trip',
         name: 'BusinessTripStats',
         component: () => import('@/views/statistics/BusinessTrip.vue'),
-        meta: { title: '出差统计' }
+        meta: { title: '出差统计', permission: 'statistics_business_trip' }
       },
       {
         path: '/statistics/petty-cash',
         name: 'PettyCashStats',
         component: () => import('@/views/statistics/PettyCash.vue'),
-        meta: { title: '备用金统计' }
+        meta: { title: '备用金统计', permission: 'statistics_petty_cash' }
       },
       {
         path: '/statistics/efficiency',
         name: 'EfficiencyStats',
         component: () => import('@/views/statistics/Efficiency.vue'),
-        meta: { title: '审批效率' }
+        meta: { title: '审批效率', permission: 'statistics_efficiency' }
       },
       {
         path: '/profile',
@@ -126,16 +126,17 @@ router.beforeEach(async (to, from, next) => {
       try {
         const res = await getUserInfo()
         userStore.setUserInfo(res.data)
-        next()
       } catch (error) {
         // 获取用户信息失败，可能token已过期
         console.error('获取用户信息失败：', error)
         userStore.logout()
-        next('/login')
+        return next('/login')
       }
-    } else {
-      next()
     }
+    if (to.meta.permission && !userStore.userInfo?.permissions?.includes(to.meta.permission)) {
+      return next('/dashboard')
+    }
+    next()
   } else if (to.path === '/login' && userStore.token) {
     // 已登录用户访问登录页，跳转到首页
     next('/')

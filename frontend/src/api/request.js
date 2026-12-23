@@ -1,6 +1,5 @@
 import axios from 'axios'
 import { useUserStore } from '@/stores/user'
-import { useMessage } from 'naive-ui'
 
 // 创建 axios 实例
 const request = axios.create({
@@ -24,10 +23,18 @@ request.interceptors.request.use(
 
 // 响应拦截器
 request.interceptors.response.use(
-  (response) => {
+  async (response) => {
+    if (response.config.responseType === 'blob') {
+      if (!response.data.type.includes('json')) return response.data
+      response.data = JSON.parse(await response.data.text())
+    }
     const res = response.data
     
     // 如果返回的状态码为200，说明接口请求成功
+    if (res.code === 401) {
+      useUserStore().logout()
+      if (window.location.pathname !== '/login') window.location.replace('/login')
+    }
     if (res.code === 200) {
       return res
     } else {

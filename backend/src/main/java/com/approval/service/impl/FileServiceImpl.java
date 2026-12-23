@@ -4,6 +4,10 @@ import cn.dev33.satoken.stp.StpUtil;
 import com.approval.common.exception.BusinessException;
 import com.approval.entity.Attachment;
 import com.approval.mapper.AttachmentMapper;
+import com.approval.mapper.TripExpenseMapper;
+import com.approval.mapper.BusinessTripMapper;
+import com.approval.mapper.PettyCashMapper;
+import com.approval.service.ApprovalAccess;
 import com.approval.service.FileService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,6 +33,49 @@ import java.util.UUID;
 public class FileServiceImpl implements FileService {
     
     private final AttachmentMapper attachmentMapper;
+    private final TripExpenseMapper expenses;
+    private final BusinessTripMapper trips;
+    private final PettyCashMapper cash;
+    private final ApprovalAccess access;
+
+    private void checkApplication(String type, Long id, boolean write) {
+        Long owner;
+        Integer status;
+        String instance;
+        if ("petty_cash".equals(type)) {
+            var application = cash.selectById(id);
+            if (application == null) throw new BusinessException("申请不存在");
+            owner = application.getUserId();
+            status = application.getStatus();
+            instance = application.getProcessInstanceId();
+        } else {
+            if ("trip_expense".equals(type)) {
+                var expense = expenses.selectById(id);
+                if (expense == null) throw new BusinessException("费用不存在");
+                id = expense.getTripId();
+            } else if (!"business_trip".equals(type)) {
+                throw new BusinessException("不支持的附件类型");
+            }
+            var application = trips.selectById(id);
+            if (application == null) throw new BusinessException("申请不存在");
+            owner = application.getUserId();
+            status = application.getStatus();
+            instance = application.getProcessInstanceId();
+        }
+        if (!write) access.requireReader(owner, instance);
+        else if (!java.util.Objects.equals(owner, StpUtil.getLoginIdAsLong()) || !Integer.valueOf(0).equals(status)) {
+            throw new BusinessException(403, "仅可修改本人草稿的附件");
+        }
+    }
+
+    private Path localPath(Attachment attachment) {
+        Path root = Paths.get(uploadPath).toAbsolutePath().normalize();
+        String name = attachment.getFilePath();
+        if (name == null || !name.matches("[0-9]{4}/[0-9]{2}/[0-9]{2}/[a-f0-9-]{36}[.][a-z]+")) {
+            throw new BusinessException("非本地上传文件");
+        }
+        return root.resolve(name);
+    }
     
     @Value("${file.upload-path}")
     private String uploadPath;
@@ -41,6 +88,7 @@ public class FileServiceImpl implements FileService {
     
     @Override
     public String uploadFile(MultipartFile file, String businessType, Long businessId) {
+        checkApplication(businessType, businessId, true);
         if (file.isEmpty()) {
             throw new BusinessException("文件不能为空");
         }
@@ -52,6 +100,7 @@ public class FileServiceImpl implements FileService {
         
         // 检查文件类型
         String originalFilename = file.getOriginalFilename();
+        if (originalFilename == null || !originalFilename.contains(".")) throw new BusinessException("缺少文件后缀");
         String extension = originalFilename.substring(originalFilename.lastIndexOf(".")).toLowerCase();
         if (!ALLOWED_EXTENSIONS.contains(extension)) {
             throw new BusinessException("不支持的文件格式，仅支持：doc、docx、pdf、png、jpg");
@@ -100,9 +149,8 @@ public class FileServiceImpl implements FileService {
             throw new BusinessException("文件不存在");
         }
         
-        // 删除物理文件
-        String fullPath = uploadPath + File.separator + attachment.getFilePath();
-        File file = new File(fullPath);
+        checkApplication(attachment.getBusinessType(), attachment.getBusinessId(), true);
+        File file = localPath(attachment).toFile();
         if (file.exists()) {
             file.delete();
         }
@@ -117,6 +165,7 @@ public class FileServiceImpl implements FileService {
         if (attachment == null) {
             throw new BusinessException("文件不存在");
         }
-        return uploadPath + File.separator + attachment.getFilePath();
+        checkApplication(attachment.getBusinessType(), attachment.getBusinessId(), false);
+        return localPath(attachment).toString();
     }
 }

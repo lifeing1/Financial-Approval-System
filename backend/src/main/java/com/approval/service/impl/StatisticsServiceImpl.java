@@ -32,6 +32,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class StatisticsServiceImpl implements StatisticsService {
     
+    private final com.approval.mapper.ApprovalOpinionMapper opinions;
     private final BusinessTripMapper businessTripMapper;
     private final PettyCashMapper pettyCashMapper;
     private final SysDeptMapper sysDeptMapper;
@@ -41,13 +42,34 @@ public class StatisticsServiceImpl implements StatisticsService {
     private static final DateTimeFormatter MONTH_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM");
     
     @Override
+    public List<com.approval.vo.EfficiencyRow> efficiency(int days) {
+        if (days < 1 || days > 366) throw new com.approval.common.exception.BusinessException(400, "查询范围为 1 至 366 天");
+        LocalDate until = LocalDate.now().plusDays(1);
+        return opinions.efficiency(until.minusDays(days), until, departmentScope());
+    }
+
+    @Override
+    public long monthlyTrips() {
+        LocalDate first = LocalDate.now().withDayOfMonth(1);
+        return businessTripMapper.selectCount(new LambdaQueryWrapper<BusinessTrip>()
+                .eq(BusinessTrip::getUserId, StpUtil.getLoginIdAsLong())
+                .in(BusinessTrip::getStatus, 1, 2)
+                .ge(BusinessTrip::getApplyDate, first).lt(BusinessTrip::getApplyDate, first.plusMonths(1)));
+    }
+
+    private Long departmentScope() {
+        Long id = StpUtil.getLoginIdAsLong();
+        if (!isDeptLeader(id)) return null;
+        SysUser user = sysUserMapper.selectById(id);
+        if (user == null || user.getDeptId() == null) {
+            throw new com.approval.common.exception.BusinessException(403, "未配置所属部门");
+        }
+        return user.getDeptId();
+    }
+
+    @Override
     public TripStatisticsVO getTripStatistics(String startDate, String endDate) {
-        // 获取当前登录用户
-        Long userId = StpUtil.getLoginIdAsLong();
-        SysUser currentUser = sysUserMapper.selectById(userId);
-        
-        // 判断用户角色
-        boolean isDeptLeader = isDeptLeader(userId);
+        Long deptId = departmentScope();
         
         // 构建查询条件
         LambdaQueryWrapper<BusinessTrip> wrapper = new LambdaQueryWrapper<>();
@@ -55,8 +77,8 @@ public class StatisticsServiceImpl implements StatisticsService {
         wrapper.in(BusinessTrip::getStatus, 1, 2, 3);
         
         // 部门负责人只能看自己部门的数据
-        if (isDeptLeader && currentUser.getDeptId() != null) {
-            wrapper.eq(BusinessTrip::getDeptId, currentUser.getDeptId());
+        if (deptId != null) {
+            wrapper.eq(BusinessTrip::getDeptId, deptId);
         }
         
         if (StringUtils.hasText(startDate)) {
@@ -182,12 +204,7 @@ public class StatisticsServiceImpl implements StatisticsService {
     
     @Override
     public CashStatisticsVO getCashStatistics(String startDate, String endDate) {
-        // 获取当前登录用户
-        Long userId = StpUtil.getLoginIdAsLong();
-        SysUser currentUser = sysUserMapper.selectById(userId);
-        
-        // 判断用户角色
-        boolean isDeptLeader = isDeptLeader(userId);
+        Long deptId = departmentScope();
         
         // 构建查询条件
         LambdaQueryWrapper<PettyCash> wrapper = new LambdaQueryWrapper<>();
@@ -195,8 +212,8 @@ public class StatisticsServiceImpl implements StatisticsService {
         wrapper.in(PettyCash::getStatus, 1, 2, 3);
         
         // 部门负责人只能看自己部门的数据
-        if (isDeptLeader && currentUser.getDeptId() != null) {
-            wrapper.eq(PettyCash::getDeptId, currentUser.getDeptId());
+        if (deptId != null) {
+            wrapper.eq(PettyCash::getDeptId, deptId);
         }
         
         if (StringUtils.hasText(startDate)) {
@@ -315,6 +332,6 @@ public class StatisticsServiceImpl implements StatisticsService {
     private boolean isDeptLeader(Long userId) {
         List<SysRole> roles = sysRoleMapper.selectRolesByUserId(userId);
         return roles.stream()
-                .anyMatch(role -> "DEPT_LEADER".equals(role.getRoleCode()));
+                .anyMatch(role -> "DEPT_LEADER".equals(role.getRoleCode()) || "DEPT_MANAGER".equals(role.getRoleCode()));
     }
 }

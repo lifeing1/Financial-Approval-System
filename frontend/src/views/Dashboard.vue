@@ -47,13 +47,12 @@
               <div class="card-title">
                 <span class="card-title__icon card-title__icon--indigo"><n-icon :component="TimeOutline" :size="17" /></span>
                 <span>我的待办</span>
-                <span class="card-title__count">{{ todoList.length }}</span>
+                <span class="card-title__count">{{ statistics.todo }}</span>
               </div>
             </template>
             <template #header-extra>
-              <n-button text type="primary" size="small" @click="router.push('/business-trip/todo')">
-                查看全部 <n-icon :component="ArrowForwardOutline" :size="14" style="vertical-align: -2px" />
-              </n-button>
+              <n-button text size="small" @click="router.push('/business-trip/todo')">出差</n-button>
+              <n-button text size="small" style="margin-left: 14px" @click="router.push('/petty-cash/todo')">备用金</n-button>
             </template>
             <n-empty v-if="todoList.length === 0" description="暂无待办事项" style="padding: 26px 0" />
             <div v-else class="activity-list">
@@ -80,13 +79,12 @@
               <div class="card-title">
                 <span class="card-title__icon card-title__icon--emerald"><n-icon :component="DocumentTextOutline" :size="17" /></span>
                 <span>最近申请</span>
-                <span class="card-title__count">{{ applyList.length }}</span>
+                <span class="card-title__count">{{ statistics.myApply }}</span>
               </div>
             </template>
             <template #header-extra>
-              <n-button text type="primary" size="small" @click="router.push('/business-trip/my')">
-                查看全部 <n-icon :component="ArrowForwardOutline" :size="14" style="vertical-align: -2px" />
-              </n-button>
+              <n-button text size="small" @click="router.push('/business-trip/my')">出差</n-button>
+              <n-button text size="small" style="margin-left: 14px" @click="router.push('/petty-cash/my')">备用金</n-button>
             </template>
             <n-empty v-if="applyList.length === 0" description="暂无申请记录" style="padding: 26px 0" />
             <div v-else class="activity-list">
@@ -99,7 +97,7 @@
                   <div class="activity-item__desc">{{ item.description }}</div>
                 </div>
                 <div class="activity-item__meta">
-                  <n-tag :type="getStatusTag(item.status).type" size="small" :bordered="false">{{ getStatusTag(item.status).label }}</n-tag>
+                  <n-tag :type="item.type" size="small" :bordered="false">{{ item.status }}</n-tag>
                   <span>{{ item.createTime }}</span>
                 </div>
               </div>
@@ -112,6 +110,7 @@
 </template>
 
 <script setup>
+import { getMonthlyTrips } from '@/api/statistics'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
@@ -133,7 +132,6 @@ import {
   AirplaneOutline,
   TimeOutline,
   DocumentTextOutline,
-  ArrowForwardOutline,
   CheckmarkCircleOutline,
   TrendingUpOutline
 } from '@vicons/ionicons5'
@@ -165,7 +163,7 @@ const statCards = [
   { key: 'todo', label: '待办事项', unit: '件', icon: TimeOutline, color: '#4f46e5', soft: '#eef2ff', trend: '需处理' },
   { key: 'done', label: '已办事项', unit: '件', icon: CheckmarkCircleOutline, color: '#10b981', soft: '#ecfdf5', trend: '已完成' },
   { key: 'myApply', label: '我的申请', unit: '件', icon: DocumentTextOutline, color: '#f59e0b', soft: '#fffbeb', trend: '全部' },
-  { key: 'monthTrip', label: '本月出差', unit: '次', icon: TrendingUpOutline, color: '#0ea5e9', soft: '#f0f9ff', trend: '本月' }
+  { key: 'monthTrip', label: '本月出差申请', unit: '次', icon: TrendingUpOutline, color: '#0ea5e9', soft: '#f0f9ff', trend: '审批中及已通过' }
 ]
 
 // 获取状态标签
@@ -188,23 +186,10 @@ const applyList = ref([])
 // 加载状态
 const loading = ref(false)
 
-// 获取状态标签类型
-const getStatusType = (status) => {
-  const statusMap = {
-    '草稿': 'default',
-    '待审批': 'warning',
-    '审批中': 'info',
-    '已通过': 'success',
-    '已驳回': 'error',
-    '已完成': 'success'
-  }
-  return statusMap[status] || 'default'
-}
-
 // 格式化日期
 const formatDate = (dateStr) => {
   if (!dateStr) return ''
-  const date = new Date(dateStr)
+  const date = new Date(typeof dateStr === 'string' ? dateStr.replace(' ', 'T') : dateStr)
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
@@ -213,77 +198,73 @@ const loadData = async () => {
   try {
     loading.value = true
 
-    const [tripTodo, cashTodo, tripDone, cashDone, tripMy, cashMy] = await Promise.all([
-      getTodoBusinessTrip({ current: 1, size: 10 }),
-      getTodoPettyCash({ current: 1, size: 10 }),
-      getDoneBusinessTrip({ current: 1, size: 10 }),
-      getDonePettyCash({ current: 1, size: 10 }),
-      getMyBusinessTrip({ current: 1, size: 10 }),
-      getMyPettyCash({ current: 1, size: 10 })
+    const [tripTodo, cashTodo, tripDone, cashDone, tripMy, cashMy, monthly] = await Promise.all([
+      getTodoBusinessTrip({ current: 1, size: 5 }),
+      getTodoPettyCash({ current: 1, size: 5 }),
+      getDoneBusinessTrip({ current: 1, size: 1 }),
+      getDonePettyCash({ current: 1, size: 1 }),
+      getMyBusinessTrip({ current: 1, size: 5 }),
+      getMyPettyCash({ current: 1, size: 5 }),
+      getMonthlyTrips()
     ])
 
     const todoTotal = (tripTodo.data?.total || 0) + (cashTodo.data?.total || 0)
     const doneTotal = (tripDone.data?.total || 0) + (cashDone.data?.total || 0)
     const myApplyTotal = (tripMy.data?.total || 0) + (cashMy.data?.total || 0)
 
-    const currentMonth = new Date().getMonth()
-    const currentYear = new Date().getFullYear()
-    const monthTripCount = (tripMy.data?.records || []).filter(item => {
-      const createDate = new Date(item.createTime)
-      return createDate.getMonth() === currentMonth &&
-             createDate.getFullYear() === currentYear &&
-             item.status !== '草稿' && item.status !== '已驳回'
-    }).length
-
     statistics.value = {
       todo: todoTotal,
       done: doneTotal,
       myApply: myApplyTotal,
-      monthTrip: monthTripCount
+      monthTrip: monthly.data
     }
 
-    const todoTrips = (tripTodo.data?.records || []).slice(0, 3).map(item => ({
+    const todoTrips = (tripTodo.data?.records || []).map(item => ({
       id: `trip-${item.id}`,
       title: `${item.applicantName || ''}的出差申请`,
       description: `${item.destination || ''} - ${item.startDate || ''} 至 ${item.endDate || ''}`,
-      status: item.status || '待审批',
-      type: getStatusType(item.status),
+      status: '待审批',
+      type: 'warning',
+      timestamp: item.createTime,
       createTime: formatDate(item.createTime)
     }))
 
-    const todoCash = (cashTodo.data?.records || []).slice(0, 3).map(item => ({
+    const todoCash = (cashTodo.data?.records || []).map(item => ({
       id: `cash-${item.id}`,
       title: `${item.applicantName || ''}的备用金申请`,
-      description: `申请金额：${item.amount || 0}元`,
-      status: item.status || '待审批',
-      type: getStatusType(item.status),
+      description: `申请金额：${item.totalAmount || 0}元`,
+      status: '待审批',
+      type: 'warning',
+      timestamp: item.createTime,
       createTime: formatDate(item.createTime)
     }))
 
     todoList.value = [...todoTrips, ...todoCash]
-      .sort((a, b) => new Date(b.createTime) - new Date(a.createTime))
+      .sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)))
       .slice(0, 5)
 
-    const myTrips = (tripMy.data?.records || []).slice(0, 3).map(item => ({
+    const myTrips = (tripMy.data?.records || []).map(item => ({
       id: `trip-${item.id}`,
       title: '我的出差申请',
       description: `${item.destination || ''} - ${item.startDate || ''} 至 ${item.endDate || ''}`,
-      status: item.status || '草稿',
-      type: getStatusType(item.status),
+      status: getStatusTag(item.status).label,
+      type: getStatusTag(item.status).type,
+      timestamp: item.createTime,
       createTime: formatDate(item.createTime)
     }))
 
-    const myCash = (cashMy.data?.records || []).slice(0, 3).map(item => ({
+    const myCash = (cashMy.data?.records || []).map(item => ({
       id: `cash-${item.id}`,
       title: '我的备用金申请',
       description: `申请金额：${item.amount || 0}元`,
-      status: item.status || '草稿',
-      type: getStatusType(item.status),
+      status: getStatusTag(item.status).label,
+      type: getStatusTag(item.status).type,
+      timestamp: item.createTime,
       createTime: formatDate(item.createTime)
     }))
 
     applyList.value = [...myTrips, ...myCash]
-      .sort((a, b) => new Date(b.createTime) - new Date(a.createTime))
+      .sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)))
       .slice(0, 5)
 
   } catch (error) {
@@ -517,7 +498,7 @@ onMounted(() => {
   flex-shrink: 0;
 }
 .activity-item__meta span {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-4);
 }
 </style>

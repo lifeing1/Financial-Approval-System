@@ -14,6 +14,8 @@ import java.util.List;
  * 工作流服务接口
  */
 public interface WorkflowService {
+    java.util.Map<String, Long> pendingCounts(Long userId);
+
     
     /**
      * 部署流程（文件上传方式）
@@ -83,17 +85,17 @@ public interface WorkflowService {
     /**
      * 完成任务
      */
-    void completeTask(String taskId, String comment, boolean approved);
+    void completeTask(String taskId, String comment, boolean approved, String expectedKey);
     
     /**
      * 获取用户待办任务
      */
-    Page<TaskVO> getUserTasks(Long userId, Integer current, Integer size);
+    Page<TaskVO> getUserTasks(Long userId, Integer current, Integer size, String filterKey);
     
     /**
      * 获取用户已办任务
      */
-    Page<TaskVO> getUserHistoryTasks(Long userId, Integer current, Integer size);
+    Page<TaskVO> getUserHistoryTasks(Long userId, Integer current, Integer size, String filterKey);
     
     /**
      * 获取流程的所有节点信息

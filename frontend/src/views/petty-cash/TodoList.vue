@@ -5,7 +5,10 @@
       <n-data-table
         :columns="columns"
         :data="tableData"
+        remote
+        :scroll-x="1030"
         :pagination="pagination"
+        @update:page-size="handleSizeChange"
         :loading="loading"
         @update:page="handlePageChange"
       />
@@ -15,14 +18,21 @@
       v-model:show="showApprovalModal"
       preset="card"
       title="审批"
-      style="width: 600px"
+      :mask-closable="!processing"
+      :closable="!processing"
+      :close-on-esc="!processing"
+      style="width: min(600px, 94vw)"
     >
+      <div v-if="currentRow" style="background: var(--bg-soft); padding: 14px; margin-bottom: 16px; overflow-wrap: anywhere">
+        <strong>{{ currentRow.userName }} · {{ currentRow.applyNo }} · ¥{{ currentRow.totalAmount }}</strong>
+        <p>{{ currentRow.reason }}</p>
+      </div>
       <n-form>
         <n-form-item label="审批意见">
           <n-input
             v-model:value="approvalOpinion"
             type="textarea"
-            placeholder="请输入审批意见"
+            placeholder="请输入审批意见，驳回时必填"
             :rows="4"
           />
         </n-form-item>
@@ -30,9 +40,9 @@
       
       <template #footer>
         <n-space justify="end">
-          <n-button @click="showApprovalModal = false">取消</n-button>
-          <n-button type="error" @click="handleReject">驳回</n-button>
-          <n-button type="primary" @click="handleApprove">通过</n-button>
+          <n-button :disabled="processing" @click="showApprovalModal = false">取消</n-button>
+          <n-button type="error" :disabled="processing" @click="decide(false)">驳回</n-button>
+          <n-button type="primary" :disabled="processing" @click="decide(true)">通过</n-button>
         </n-space>
       </template>
     </n-modal>
@@ -42,11 +52,12 @@
       v-model:show="showDetailModal"
       preset="card"
       title="备用金申请详情"
-      style="width: 700px"
+      style="width: min(700px, 94vw); max-height: 94dvh"
+      :content-style="{ overflowY: 'auto', minHeight: 0 }"
       :bordered="false"
     >
       <n-spin :show="detailLoading">
-        <n-descriptions v-if="detailData" :column="2" bordered>
+        <n-descriptions v-if="detailData" :column="2" label-placement="left" bordered>
           <n-descriptions-item label="申请编号">
             {{ detailData.applyNo }}
           </n-descriptions-item>
@@ -59,9 +70,12 @@
           <n-descriptions-item label="申请金额">
             <span style="color: #18a058; font-weight: 600;">¥{{ detailData.amount || 0 }}</span>
           </n-descriptions-item>
-<!--          <n-descriptions-item label="使用期限">-->
-<!--            {{ detailData.usePeriod || '-' }}-->
-<!--          </n-descriptions-item>-->
+          <n-descriptions-item label="使用期限">
+            {{ detailData.usePeriod || '—' }}
+          </n-descriptions-item>
+          <n-descriptions-item label="还款计划" :span="2">
+            {{ detailData.repaymentPlan || '—' }}
+          </n-descriptions-item>
           <n-descriptions-item v-if="detailData.remark" label="备注" :span="2">
             {{ detailData.remark }}
           </n-descriptions-item>
@@ -74,6 +88,7 @@
       <template #footer>
         <n-space justify="end">
           <n-button @click="showDetailModal = false">关闭</n-button>
+          <n-button v-if="detailData?.id === currentRow?.id && detailData" type="primary" @click="handleShowApproval(currentRow)">审批</n-button>
         </n-space>
       </template>
     </n-modal>
@@ -81,6 +96,7 @@
 </template>
 
 <script setup>
+import { usePagedList } from '@/composables/usePagedList'
 import { ref, h, onMounted } from 'vue'
 import { 
   NCard,
@@ -100,8 +116,6 @@ import { getTodoList, approve, reject, getDetailWithUserInfo } from '@/api/petty
 
 const message = useMessage()
 
-const loading = ref(false)
-const tableData = ref([])
 const showApprovalModal = ref(false)
 const approvalOpinion = ref('')
 const currentRow = ref(null)
@@ -109,13 +123,8 @@ const showDetailModal = ref(false)
 const detailLoading = ref(false)
 const detailData = ref(null)
 
-const pagination = ref({
-  page: 1,
-  pageSize: 10,
-  itemCount: 0,
-  showSizePicker: true,
-  pageSizes: [10, 20, 50]
-})
+const { loading, tableData, pagination, loadData, handlePageChange, handleSizeChange } =
+  usePagedList(getTodoList)
 
 const getStatusTag = (status) => {
   const map = {
@@ -205,7 +214,7 @@ const formatDateTime = (dateTime) => {
 }
 
 const columns = [
-  { title: '申请编号', key: 'applyNo', width: 180 },
+  { title: '申请编号', key: 'applyNo', width: 226, ellipsis: { tooltip: true } },
   { title: '申请人', key: 'userName', width: 100 },
   { title: '部门', key: 'deptName', width: 120 },
   { title: '申请事由', key: 'reason', ellipsis: { tooltip: true } },
@@ -214,11 +223,12 @@ const columns = [
   {
     title: '操作',
     key: 'actions',
+    fixed: 'right',
     width: 180,
     render: (row) => {
       return h(NSpace, {}, {
         default: () => [
-          h(NButton, { size: 'small', onClick: () => handleView(row.id) }, { default: () => '查看' }),
+          h(NButton, { size: 'small', onClick: () => handleView(row) }, { default: () => '查看' }),
           h(NButton, { size: 'small', type: 'primary', onClick: () => handleShowApproval(row) }, { default: () => '审批' })
         ]
       })
@@ -226,25 +236,11 @@ const columns = [
   }
 ]
 
-const loadData = async () => {
-  try {
-    loading.value = true
-    const res = await getTodoList({ current: pagination.value.page, size: pagination.value.pageSize })
-    tableData.value = res.data.records
-    pagination.value.itemCount = res.data.total
-  } catch (error) {
-    console.error('加载数据失败：', error)
-  } finally {
-    loading.value = false
-  }
-}
 
-const handlePageChange = (page) => {
-  pagination.value.page = page
-  loadData()
-}
-
-const handleView = async (id) => {
+const handleView = async (row) => {
+  const id = row.id
+  currentRow.value = row
+  detailData.value = null
   try {
     showDetailModal.value = true
     detailLoading.value = true
@@ -260,34 +256,29 @@ const handleView = async (id) => {
 }
 
 const handleShowApproval = (row) => {
+  showDetailModal.value = false
   currentRow.value = row
   approvalOpinion.value = ''
   showApprovalModal.value = true
 }
 
-const handleApprove = async () => {
+const processing = ref(false)
+const decide = async (approved) => {
+  if (processing.value) return
+  const opinion = approvalOpinion.value?.trim()
+  if (!approved && !opinion) return message.warning('请输入驳回原因')
+  processing.value = true
   try {
-    await approve(currentRow.value.taskId, approvalOpinion.value)
-    message.success('审批成功')
+    const action = approved ? approve : reject
+    await action(currentRow.value.taskId, opinion)
+    message.success(approved ? '审批成功' : '已驳回')
     showApprovalModal.value = false
-    loadData()
+    window.dispatchEvent(new Event('approval-updated'))
+    await loadData()
   } catch (error) {
-    console.error('审批失败：', error)
-  }
-}
-
-const handleReject = async () => {
-  if (!approvalOpinion.value) {
-    message.error('请输入驳回原因')
-    return
-  }
-  try {
-    await reject(currentRow.value.taskId, approvalOpinion.value)
-    message.success('已驳回')
-    showApprovalModal.value = false
-    loadData()
-  } catch (error) {
-    console.error('驳回失败：', error)
+    console.error('处理审批失败', error)
+  } finally {
+    processing.value = false
   }
 }
 

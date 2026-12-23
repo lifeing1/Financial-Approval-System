@@ -26,7 +26,7 @@ public interface PettyCashService {
     /**
      * 获取我的申请列表
      */
-    IPage<PettyCash> getMyApplyList(Page<PettyCash> page, Integer status);
+    IPage<PettyCash> getMyApplyList(Page<PettyCash> page, Integer status, String keyword);
     
     /**
      * 获取待办列表

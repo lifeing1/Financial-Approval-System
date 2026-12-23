@@ -121,9 +121,8 @@
                 </div>
                 <n-upload
                   :custom-request="(options) => handleCustomUpload(options, index)"
-                  :max="3"
                   :show-file-list="false"
-                  accept="image/*,.pdf"
+                  accept=".jpg,.jpeg,.png,.pdf"
                   @before-upload="handleBeforeUpload"
                 >
                   <n-upload-dragger class="upload-dragger">
@@ -215,13 +214,13 @@
         
         <n-form-item>
           <n-space>
-            <n-button type="primary" @click="handleSubmit">
+            <n-button type="primary" :disabled="busy" @click="handleSubmit">
               提交审批
             </n-button>
-            <n-button @click="handleSaveDraft">
+            <n-button :disabled="busy" @click="persist(false)">
               保存草稿
             </n-button>
-            <n-button @click="handleExit">
+            <n-button :disabled="busy" @click="handleExit">
               退出
             </n-button>
           </n-space>
@@ -303,7 +302,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { 
   NCard,
@@ -488,7 +487,11 @@ const handleBeforeUpload = (data) => {
 
 // 移除附件（本地删除）
 const removeAttachment = (expenseIndex, attachmentIndex) => {
-  formData.expenses[expenseIndex].attachments.splice(attachmentIndex, 1)
+  const [removed] = formData.expenses[expenseIndex].attachments.splice(attachmentIndex, 1)
+  if (previewUrls.has(removed.file)) {
+    URL.revokeObjectURL(previewUrls.get(removed.file))
+    previewUrls.delete(removed.file)
+  }
   message.success('文件已移除')
 }
 
@@ -523,15 +526,16 @@ const isImage = (filename) => {
   return ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'].includes(ext)
 }
 
-// 获取文件预览URL
-const getFilePreviewUrl = (file) => {
-  // 如果file是字符串（后端返回的文件路径），直接返回
-  if (typeof file === 'string') {
-    return file;
-  }
-  // 如果是File对象，创建Object URL
-  return URL.createObjectURL(file);
+const previewUrls = new Map()
+const getFilePreviewUrl = file => {
+  if (typeof file === 'string') return file
+  if (!previewUrls.has(file)) previewUrls.set(file, URL.createObjectURL(file))
+  return previewUrls.get(file)
 }
+onUnmounted(() => {
+  previewUrls.forEach(url => URL.revokeObjectURL(url))
+  previewUrls.clear()
+})
 
 // 判断浏览器是否支持PDF预览
 const canPreviewPdf = computed(() => {
@@ -650,45 +654,6 @@ const downloadFile = (fileObj) => {
   }
 }
 
-// 上传所有文件到OSS（已废弃，不再使用）
-/*
-const uploadAllFilesToOss = async () => {
-  const uploadPromises = []
-  
-  for (let i = 0; i < formData.expenses.length; i++) {
-    const expense = formData.expenses[i]
-    if (expense.attachments && expense.attachments.length > 0) {
-      // 为每个费用明细上传文件
-      const fileUploadPromises = expense.attachments.map(async (fileObj) => {
-        try {
-          const res = await uploadToOss(fileObj.file, 'expense/')
-          // 返回文件名和URL的映射
-          return {
-            fileName: fileObj.name,
-            url: res.data
-          }
-        } catch (error) {
-          console.error(`文件 ${fileObj.name} 上传失败:`, error)
-          throw error
-        }
-      })
-      
-      uploadPromises.push(
-        Promise.all(fileUploadPromises).then(fileInfos => ({ index: i, fileInfos }))
-      )
-    }
-  }
-  
-  // 等待所有文件上传完成
-  const results = await Promise.all(uploadPromises)
-  
-  // 将上传后的文件信息保存到对应的费用明细
-  results.forEach(({ index, fileInfos }) => {
-    formData.expenses[index].uploadedUrls = fileInfos
-  })
-}
-*/
-
 // 处理开始日期变化
 const handleStartDateChange = (value) => {
   if (value && formData.endDate) {
@@ -723,157 +688,67 @@ const formatDate = (timestamp) => {
   return `${year}-${month}-${day}`
 }
 
-const handleSaveDraft = async () => {
-  try {
-    // 显示加载提示
-    const hasNewFiles = formData.expenses.some(exp => 
-      exp.attachments && exp.attachments.some(att => att.file instanceof File)
-    );
-    const loadingMsg = message.loading(hasNewFiles ? '正在上传附件并保存草稿...' : '正在保存草稿...', { duration: 0 });
-    
-    try {
-      // 准备费用明细数据，包括附件信息
-      const expensesWithAttachments = await Promise.all(
-        formData.expenses.map(async (expense) => {
-          // 处理附件信息
-          const attachments = [];
-          if (expense.attachments && expense.attachments.length > 0) {
-            for (const attachment of expense.attachments) {
-              // 如果是新上传的文件（File对象），需要上传到OSS
-              if (attachment.file instanceof File) {
-                try {
-                  const ossResult = await uploadToOss(attachment.file);
-                  attachments.push({
-                    fileName: attachment.name,
-                    url: ossResult.data
-                  });
-                } catch (uploadError) {
-                  console.error(`文件 ${attachment.name} 上传失败:`, uploadError);
-                  message.error(`文件 ${attachment.name} 上传失败`);
-                  throw uploadError;
-                }
-              } 
-              // 如果是已存在的附件（来自后端的数据），直接使用其信息
-              else if (typeof attachment.file === 'string' && attachment.file.startsWith('http')) {
-                attachments.push({
-                  fileName: attachment.name,
-                  url: attachment.file
-                });
-              }
-            }
-          }
-          
-          return {
-            expenseType: expense.expenseType,
-            amount: expense.amount,
-            remark: expense.remark,
-            attachments: attachments
-          };
-        })
-      );
-
-      const data = {
-        id: draftId.value,
-        ...formData,
-        transportModes: formData.transportModes.join(','),
-        startDate: formatDate(formData.startDate),
-        endDate: formatDate(formData.endDate),
-        expenses: expensesWithAttachments
-      };
-      
-      const res = await saveDraft(data);
-      draftId.value = res.data;
-      loadingMsg.destroy(); // 销毁加载提示
-      message.success('保存成功');
-      // 保存成功后返回我的申请列表
-      router.push('/business-trip/my');
-    } catch (error) {
-      loadingMsg.destroy(); // 销毁加载提示
-      throw error;
+const buildPayload = async () => {
+  const expenses = []
+  for (const expense of formData.expenses) {
+    const attachments = []
+    for (const file of expense.attachments || []) {
+      if (file.file instanceof File && !file.uploadedUrl) {
+        file.uploadedUrl = (await uploadToOss(file.file)).data
+      }
+      const url = file.uploadedUrl || file.filePath
+      if (!url) {
+        message.error('附件上传失败，请重新选择文件')
+        throw new Error('附件地址为空')
+      }
+      attachments.push({ fileName: file.name, url })
     }
+    expenses.push({ expenseType: expense.expenseType, amount: expense.amount, remark: expense.remark, attachments })
+  }
+  return {
+    ...formData, id: draftId.value, expenses,
+    startDate: formatDate(formData.startDate), endDate: formatDate(formData.endDate),
+    transportModes: formData.transportModes.join(',')
+  }
+}
+
+const busy = ref(false)
+const persist = async (submit) => {
+  if (busy.value) return
+  busy.value = true
+  const notice = message.loading(submit ? '正在提交…' : '正在保存草稿…', { duration: 0 })
+  try {
+    if (formData.expenses.some(item => !item.expenseType || item.amount == null)) {
+      message.warning('请填写每一项费用的类型和金额')
+      return false
+    }
+    const payload = await buildPayload()
+    if (submit) await submitApply(payload)
+    else draftId.value = (await saveDraft(payload)).data
+    message.success(submit ? '提交成功' : '草稿已保存')
+    await router.push('/business-trip/my')
   } catch (error) {
-    console.error('保存失败：', error);
-    message.error('保存失败：' + (error.message || '请稍后重试'));
-    throw error; // 抛出错误以便上层捕获
+    console.error('保存申请失败', error)
+    return false
+  } finally {
+    notice.destroy()
+    busy.value = false
   }
 }
 
 const handleSubmit = async () => {
   try {
-    await formRef.value?.validate()
-    
-    dialog.warning({
-      title: '提交确认',
-      content: '确定要提交审批吗？提交后不可修改',
-      positiveText: '确定',
-      negativeText: '取消',
-      onPositiveClick: async () => {
-        try {
-          // 显示加载中
-          const hasFiles = formData.expenses.some(exp => exp.attachments && exp.attachments.length > 0)
-          const loadingMsg = message.loading(hasFiles ? '正在上传文件并提交...' : '正在提交...', { duration: 0 })
-          
-          try {
-            // 准备提交数据
-            const submitData = {
-              id: draftId.value,
-              reason: formData.reason,
-              startPlace: formData.startPlace,
-              destination: formData.destination,
-              startDate: formatDate(formData.startDate),
-              endDate: formatDate(formData.endDate),
-              transportModes: formData.transportModes.join(','),
-              remark: formData.remark,
-              expenses: []
-            }
-            
-            // 处理费用明细和附件
-            for (const expense of formData.expenses) {
-              const expenseData = {
-                expenseType: expense.expenseType,
-                amount: expense.amount,
-                remark: expense.remark,
-                attachments: []
-              }
-              
-              // 上传附件
-              if (expense.attachments && expense.attachments.length > 0) {
-                for (const attachment of expense.attachments) {
-                  try {
-                    const ossResult = await uploadToOss(attachment.file)
-                    expenseData.attachments.push({
-                      fileName: attachment.name,
-                      url: ossResult.data
-                    })
-                  } catch (uploadError) {
-                    loadingMsg.destroy()
-                    message.error(`文件 ${attachment.name} 上传失败`)
-                    throw uploadError
-                  }
-                }
-              }
-              
-              submitData.expenses.push(expenseData)
-            }
-            
-            // 直接提交申请，传入完整的表单数据
-            await submitApply(submitData)
-            loadingMsg.destroy()
-            message.success('提交成功')
-            router.push('/business-trip/my')
-          } catch (error) {
-            loadingMsg.destroy()
-            throw error
-          }
-        } catch (error) {
-          console.error('提交失败：', error)
-          message.error('提交失败：' + (error.message || '请稍后重试'))
-        }
-      }
-    })
-  } catch (error) {
-    message.error('请完善表单信息')
+    await formRef.value.validate()
+  } catch {
+    return message.warning('请完善表单信息')
   }
+  dialog.warning({
+    title: '提交确认',
+    content: '确定要提交审批吗？提交后不可修改。',
+    positiveText: '确定',
+    negativeText: '取消',
+    onPositiveClick: () => persist(true)
+  })
 }
 
 const handleExit = () => {
@@ -897,13 +772,14 @@ onMounted(async () => {
     try {
       const res = await getDetail(id)
       const data = res.data
+      if (data.status !== 0) throw new Error("仅草稿可以编辑")
       
       // 填充表单数据
       formData.reason = data.reason
       formData.startPlace = data.startPlace
       formData.destination = data.destination
-      formData.startDate = data.startDate ? new Date(data.startDate).getTime() : null
-      formData.endDate = data.endDate ? new Date(data.endDate).getTime() : null
+      formData.startDate = data.startDate ? new Date(data.startDate + 'T00:00:00').getTime() : null
+      formData.endDate = data.endDate ? new Date(data.endDate + 'T00:00:00').getTime() : null
       // 修复：将逗号分隔的字符串转换为数组
       formData.transportModes = data.transportModes ? data.transportModes.split(',') : []
       // 修复：正确处理费用明细数据，确保附件字段兼容后端返回的数据结构
@@ -923,6 +799,7 @@ onMounted(async () => {
       // 设置草稿ID
       draftId.value = data.id
     } catch (error) {
+      router.replace('/business-trip/my')
       console.error('加载草稿失败：', error)
       message.error('加载草稿失败：' + (error.message || '请稍后重试'))
     }

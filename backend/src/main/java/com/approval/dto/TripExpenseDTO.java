@@ -16,6 +16,8 @@ public class TripExpenseDTO {
     private String expenseType;
     
     @NotNull(message = "金额不能为空")
+    @jakarta.validation.constraints.Digits(integer = 8, fraction = 2, message = "金额最多八位整数、两位小数")
+    @jakarta.validation.constraints.PositiveOrZero
     private BigDecimal amount;
     
     private String remark;
@@ -23,5 +25,6 @@ public class TripExpenseDTO {
     /**
      * 附件列表（包含文件名和URL）
      */
-    private List<AttachmentDTO> attachments;
+    @jakarta.validation.constraints.Size(max = 3, message = "每项费用最多三个附件")
+    private List<@NotNull @jakarta.validation.Valid AttachmentDTO> attachments;
 }

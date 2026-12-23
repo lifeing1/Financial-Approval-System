@@ -18,6 +18,8 @@ public class PettyCashDTO {
     private String reason;
     
     @NotNull(message = "申请金额不能为空")
+    @jakarta.validation.constraints.Digits(integer = 8, fraction = 2, message = "金额最多八位整数、两位小数")
+    @jakarta.validation.constraints.Positive
     private BigDecimal amount;
     
     private String usePeriod;

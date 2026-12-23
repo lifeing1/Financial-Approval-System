@@ -27,7 +27,7 @@
                 v-model:value="formData.amount"
                 placeholder="请输入申请金额"
                 :precision="2"
-                :min="0"
+                :min="0.01" :max="99999999.99"
                 style="width: 100%"
               >
                 <template #suffix>元</template>
@@ -35,24 +35,24 @@
             </n-form-item>
           </n-gi>
           
-<!--          <n-gi>-->
-<!--            <n-form-item label="使用期限" path="usePeriod">-->
-<!--              <n-input v-model:value="formData.usePeriod" placeholder="例如：3个月" />-->
-<!--            </n-form-item>-->
-<!--          </n-gi>-->
+          <n-gi>
+            <n-form-item label="使用期限" path="usePeriod">
+              <n-input v-model:value="formData.usePeriod" maxlength="100" placeholder="例如：3个月" />
+            </n-form-item>
+          </n-gi>
           
-<!--          <n-gi :span="2">-->
-<!--            <n-form-item label="还款计划" path="repaymentPlan">-->
-<!--              <n-input-->
-<!--                v-model:value="formData.repaymentPlan"-->
-<!--                type="textarea"-->
-<!--                placeholder="请输入还款计划"-->
-<!--                :rows="3"-->
-<!--                maxlength="500"-->
-<!--                show-count-->
-<!--              />-->
-<!--            </n-form-item>-->
-<!--          </n-gi>-->
+          <n-gi :span="2">
+            <n-form-item label="还款计划" path="repaymentPlan">
+              <n-input
+                v-model:value="formData.repaymentPlan"
+                type="textarea"
+                placeholder="请输入还款计划"
+                :rows="3"
+                maxlength="500"
+                show-count
+              />
+            </n-form-item>
+          </n-gi>
           
           <n-gi :span="2">
             <n-form-item label="备注">
@@ -70,13 +70,13 @@
         
         <n-form-item>
           <n-space>
-            <n-button type="primary" @click="handleSubmit">
+            <n-button type="primary" :disabled="busy" @click="handleSubmit">
               提交审批
             </n-button>
-            <n-button @click="handleSaveDraft">
+            <n-button :disabled="busy" @click="persist(false)">
               保存草稿
             </n-button>
-            <n-button @click="handleExit">
+            <n-button :disabled="busy" @click="handleExit">
               退出
             </n-button>
           </n-space>
@@ -141,6 +141,7 @@ onMounted(async () => {
     try {
       const res = await getDetail(id)
       const data = res.data
+      if (data.status !== 0) throw new Error("仅草稿可以编辑")
       
       // 填充表单数据
       formData.reason = data.reason
@@ -152,70 +153,46 @@ onMounted(async () => {
       // 设置草稿ID
       draftId.value = data.id
     } catch (error) {
+      router.replace('/petty-cash/my')
       console.error('加载草稿失败：', error)
       message.error('加载草稿失败：' + (error.message || '请稍后重试'))
     }
   }
 })
 
-const handleSaveDraft = async () => {
+const busy = ref(false)
+const persist = async (submit) => {
+  if (busy.value) return
+  busy.value = true
+  const notice = message.loading(submit ? '正在提交…' : '正在保存草稿…', { duration: 0 })
   try {
-    // 显示加载提示
-    const loadingMsg = message.loading('正在保存草稿...', { duration: 0 });
-    
-    try {
-      const data = {
-        id: draftId.value,
-        ...formData
-      }
-      
-      const res = await saveDraft(data)
-      draftId.value = res.data
-      loadingMsg.destroy(); // 销毁加载提示
-      message.success('保存成功')
-      // 保存成功后返回我的申请列表
-      router.push('/petty-cash/my')
-    } catch (error) {
-      loadingMsg.destroy(); // 销毁加载提示
-      throw error;
-    }
+    const saved = await saveDraft({ ...formData, id: draftId.value })
+    draftId.value = saved.data
+    if (submit) await submitApply(saved.data)
+    message.success(submit ? '提交成功' : '草稿已保存')
+    await router.push('/petty-cash/my')
   } catch (error) {
-    console.error('保存失败：', error)
-    message.error('保存失败，请稍后重试')
+    console.error('保存申请失败', error)
+    return false
+  } finally {
+    notice.destroy()
+    busy.value = false
   }
 }
 
 const handleSubmit = async () => {
   try {
-    await formRef.value?.validate()
-    
-    dialog.warning({
-      title: '提交确认',
-      content: '确定要提交审批吗？提交后不可修改',
-      positiveText: '确定',
-      negativeText: '取消',
-      onPositiveClick: async () => {
-        try {
-          // 先保存
-          await handleSaveDraft()
-          
-          // 再提交
-          if (draftId.value) {
-            await submitApply(draftId.value)
-            message.success('提交成功')
-            router.push('/petty-cash/my')
-          } else {
-            message.error('保存失败，请重试')
-          }
-        } catch (error) {
-          console.error('提交失败：', error)
-          message.error('提交失败，请稍后重试')
-        }
-      }
-    })
-  } catch (error) {
-    message.error('请完善表单信息')
+    await formRef.value.validate()
+  } catch {
+    return message.warning('请完善表单信息')
   }
+  dialog.warning({
+    title: '提交确认',
+    content: '确定要提交审批吗？提交后不可修改。',
+    positiveText: '确定',
+    negativeText: '取消',
+    onPositiveClick: () => persist(true)
+  })
 }
 
 const handleExit = () => {

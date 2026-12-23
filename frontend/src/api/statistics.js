@@ -21,3 +21,15 @@ export function getCashStatistics(params) {
     params
   })
 }
+
+export const getMonthlyTrips = () => request.get('/statistics/monthly-trips')
+export const getEfficiency = days => request.get('/statistics/efficiency', { params: { days } })
+
+export const exportStatistics = (report, params) =>
+  request.get(`/statistics/${report}/export`, { params, responseType: 'blob' })
+
+export function dateParams(range) {
+  if (!range?.length) return {}
+  const [startDate, endDate] = range.map(time => new Date(time).toLocaleDateString('sv-SE'))
+  return { startDate, endDate }
+}

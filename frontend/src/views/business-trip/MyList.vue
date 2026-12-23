@@ -7,20 +7,33 @@
       
       <n-space vertical :size="16">
         <n-space>
+          <n-input
+            v-model:value="search"
+            placeholder="申请编号、事由、出发地或目的地"
+            clearable
+            :maxlength="100"
+            style="width: min(280px, 72vw)"
+            @keyup.enter="searchList"
+            @clear="resetSearch"
+          />
           <n-select
             v-model:value="statusFilter"
             :options="statusOptions"
             placeholder="状态筛选"
             style="width: 150px"
             clearable
-            @update:value="loadData"
+            @update:value="handlePageChange(1)"
           />
+          <n-button @click="searchList">查询</n-button>
         </n-space>
-        
+
         <n-data-table
           :columns="columns"
           :data="tableData"
+          remote
+          :scroll-x="1240"
           :pagination="pagination"
+          @update:page-size="handleSizeChange"
           :loading="loading"
           @update:page="handlePageChange"
         />
@@ -31,110 +44,50 @@
     <n-modal
       v-model:show="showDetailModal"
       preset="card"
-      title="出差申请详情"
-      style="width: 800px"
+      aria-label="出差申请详情"
+      style="width: min(800px, 94vw); max-height: 94dvh"
+      :content-style="{ overflowY: 'auto', minHeight: 0 }"
       :bordered="false"
     >
-      <n-spin :show="detailLoading">
-        <n-descriptions v-if="detailData" :column="2" bordered>
-          <n-descriptions-item label="申请编号">
-            {{ detailData.applyNo }}
-          </n-descriptions-item>
-          <n-descriptions-item label="申请状态">
-            <n-button 
-              v-if="detailData.status !== 0" 
-              text 
-              type="primary" 
-              @click="showApprovalHistory(detailData.id)"
-            >
-              <n-tag :type="getStatusTag(detailData.status).type">
-                {{ getStatusTag(detailData.status).label }}
-              </n-tag>
-            </n-button>
-            <n-tag v-else :type="getStatusTag(detailData.status).type">
+      <template #header>
+        <div class="detail-title">
+          出差申请详情
+          <button
+            v-if="detailData && detailData.status !== 0"
+            class="status-link"
+            aria-label="查看审批流程"
+            @click="showApprovalHistory(detailData.id)"
+          >
+            <n-tag :type="getStatusTag(detailData.status).type" :bordered="false" size="small">
               {{ getStatusTag(detailData.status).label }}
             </n-tag>
-          </n-descriptions-item>
-          <n-descriptions-item label="出差事由" :span="2">
-            {{ detailData.reason }}
-          </n-descriptions-item>
-          <n-descriptions-item label="出发地">
-            {{ detailData.startPlace }}
-          </n-descriptions-item>
-          <n-descriptions-item label="目的地">
-            {{ detailData.destination }}
-          </n-descriptions-item>
-          <n-descriptions-item label="开始日期">
-            {{ detailData.startDate }}
-          </n-descriptions-item>
-          <n-descriptions-item label="结束日期">
-            {{ detailData.endDate }}
-          </n-descriptions-item>
-          <n-descriptions-item label="交通方式" :span="2">
-            {{ detailData.transportModes }}
-          </n-descriptions-item>
-          <n-descriptions-item label="总费用" :span="2">
-            <span style="color: #18a058; font-weight: 600;">¥{{ detailData.totalAmount || 0 }}</span>
-          </n-descriptions-item>
-          <n-descriptions-item v-if="detailData.remark" label="备注" :span="2">
-            {{ detailData.remark }}
-          </n-descriptions-item>
-          <n-descriptions-item label="申请时间" :span="2">
-            {{ formatDateTime(detailData.createTime) }}
-          </n-descriptions-item>
-        </n-descriptions>
-        
-        <!-- 费用明细 -->
-        <n-divider v-if="detailData?.expenses?.length > 0">费用明细</n-divider>
-        <div v-if="detailData?.expenses?.length > 0" style="margin-top: 16px;">
-          <n-card
-            v-for="(expense, index) in detailData.expenses"
-            :key="index"
-            size="small"
-            style="margin-bottom: 12px;"
-          >
-            <n-descriptions :column="3" size="small">
-              <n-descriptions-item label="费用类型">
-                {{ expense.expenseType }}
-              </n-descriptions-item>
-              <n-descriptions-item label="金额">
-                <span style="color: #18a058; font-weight: 600;">¥{{ expense.amount }}</span>
-              </n-descriptions-item>
-              <n-descriptions-item label="备注">
-                {{ expense.remark || '-' }}
-              </n-descriptions-item>
-            </n-descriptions>
-            
-            <!-- 附件列表 -->
-            <div v-if="expense.attachments?.length > 0" style="margin-top: 12px;">
-              <div style="font-size: 12px; color: #666; margin-bottom: 8px;">附件：</div>
-              <n-space>
-                <n-button
-                  v-for="(att, attIdx) in expense.attachments"
-                  :key="attIdx"
-                  text
-                  type="primary"
-                  size="small"
-                  @click="previewAttachment(att)"
-                >
-                  <template #icon>
-                    <n-icon :component="AttachIcon" />
-                  </template>
-                  {{ att.fileName }}
-                </n-button>
-              </n-space>
-            </div>
-          </n-card>
+          </button>
+          <n-tag v-else-if="detailData" :bordered="false" size="small">草稿</n-tag>
         </div>
+      </template>
+      <n-spin :show="detailLoading">
+        <trip-detail
+          v-if="detailData"
+          :trip="detailData"
+          :created-at="formatDateTime(detailData.createTime)"
+          @preview="previewAttachment"
+        />
+        <div v-else style="height: 160px" />
       </n-spin>
-      
       <template #footer>
         <n-space justify="end">
           <n-button @click="showDetailModal = false">关闭</n-button>
+          <n-button
+            v-if="detailData && detailData.status !== 0"
+            type="primary"
+            @click="showApprovalHistory(detailData.id)"
+          >
+            查看审批流程
+          </n-button>
         </n-space>
       </template>
     </n-modal>
-    
+
     <!-- 审批流程弹窗 -->
     <n-modal
       v-model:show="showApprovalHistoryModal"
@@ -283,6 +236,7 @@
 </template>
 
 <script setup>
+import { usePagedList } from '@/composables/usePagedList'
 import { ref, h, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { 
@@ -290,40 +244,41 @@ import {
   NButton,
   NSpace,
   NSelect,
+  NInput,
   NDataTable,
   NTag,
   NModal,
-  NDescriptions,
-  NDescriptionsItem,
-  NDivider,
   NSpin,
   NIcon,
   NImage,
   NEmpty,
-  NTimeline,
-  NTimelineItem,
-  NText,
-  NSteps,
-  NStep,
   useMessage
 } from 'naive-ui'
 import {
-  AttachOutline as AttachIcon,
   ArrowForwardOutline,
   PersonOutline,
   CheckmarkCircleOutline,
   CloseCircleOutline,
   TimeOutline
 } from '@vicons/ionicons5'
+import TripDetail from './TripDetail.vue'
 import { getMyList, getDetail } from '@/api/businessTrip'
 import { getWorkflowProgress } from '@/api/workflow'
 
 const router = useRouter()
 const message = useMessage()
 
-const loading = ref(false)
-const tableData = ref([])
 const statusFilter = ref(null)
+const search = ref('')
+const keyword = ref('')
+const searchList = () => {
+  keyword.value = search.value.trim()
+  handlePageChange(1)
+}
+const resetSearch = () => {
+  search.value = ''
+  searchList()
+}
 const showDetailModal = ref(false)
 const detailLoading = ref(false)
 const detailData = ref(null)
@@ -335,13 +290,8 @@ const showApprovalHistoryModal = ref(false)
 const approvalHistoryLoading = ref(false)
 const progress = ref(null)
 
-const pagination = ref({
-  page: 1,
-  pageSize: 10,
-  itemCount: 0,
-  showSizePicker: true,
-  pageSizes: [10, 20, 50]
-})
+const { loading, tableData, pagination, loadData, handlePageChange, handleSizeChange } =
+  usePagedList(getMyList, () => ({ status: statusFilter.value, keyword: keyword.value || undefined }))
 
 // 格式化日期
 const formatDate = (date) => {
@@ -462,7 +412,7 @@ const columns = [
   {
     title: '申请编号',
     key: 'applyNo',
-    width: 180
+    width: 226, ellipsis: { tooltip: true }
   },
   {
     title: '出差事由',
@@ -490,8 +440,15 @@ const columns = [
     render: (row) => `¥${row.totalAmount || 0}`
   },
   {
+    title: '申请时间',
+    key: 'applyDate',
+    width: 180,
+    render: (row) => formatDateTime(row.createTime)
+  },
+  {
     title: '状态',
     key: 'status',
+    fixed: 'right',
     width: 100,
     render: (row) => {
       // 对于非草稿状态，显示为可点击的按钮
@@ -513,14 +470,9 @@ const columns = [
     }
   },
   {
-    title: '申请时间',
-    key: 'applyDate',
-    width: 180,
-    render: (row) => formatDateTime(row.createTime)
-  },
-  {
     title: '操作',
     key: 'actions',
+    fixed: 'right',
     width: 150,
     render: (row) => {
       return h(NSpace, {}, {
@@ -540,32 +492,10 @@ const columns = [
   }
 ]
 
-const loadData = async () => {
-  try {
-    loading.value = true
-    const params = {
-      current: pagination.value.page,
-      size: pagination.value.pageSize,
-      status: statusFilter.value
-    }
-    
-    const res = await getMyList(params)
-    tableData.value = res.data.records
-    pagination.value.itemCount = res.data.total
-  } catch (error) {
-    console.error('加载数据失败：', error)
-  } finally {
-    loading.value = false
-  }
-}
-
-const handlePageChange = (page) => {
-  pagination.value.page = page
-  loadData()
-}
 
 const handleView = async (id) => {
   try {
+    detailData.value = null
     showDetailModal.value = true
     detailLoading.value = true
     const res = await getDetail(id)
@@ -642,6 +572,20 @@ onMounted(() => {
 <style scoped>
 .my-list {
   max-width: 1400px;
+}
+
+.detail-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 18px;
+  color: var(--text-1);
+}
+.status-link {
+  display: inline-flex;
+  border: none;
+  background: transparent;
+  cursor: pointer;
 }
 
 .progress-panel {

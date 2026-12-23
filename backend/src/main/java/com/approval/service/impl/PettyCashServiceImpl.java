@@ -10,9 +10,10 @@ import com.approval.entity.SysDept;
 import com.approval.mapper.*;
 import com.approval.service.PettyCashService;
 import com.approval.service.WorkflowService;
+import com.approval.service.ApprovalAccess;
 import com.approval.vo.PettyCashVO;
+import com.approval.vo.TaskVO;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
@@ -37,7 +38,7 @@ public class PettyCashServiceImpl implements PettyCashService {
     private final SysDeptMapper sysDeptMapper;
     private final WorkflowService workflowService;
     private final ApprovalOpinionMapper approvalOpinionMapper;
-    private final SysRoleMapper roleMapper;
+    private final ApprovalAccess access;
     
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -59,13 +60,17 @@ public class PettyCashServiceImpl implements PettyCashService {
         
         if (pettyCash.getId() == null) {
             // 生成申请编号
-            pettyCash.setApplyNo("PC" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")) + System.currentTimeMillis() % 10000);
+            pettyCash.setApplyNo("PC" + LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")) + Long.toString(cn.hutool.core.util.IdUtil.getSnowflakeNextId(), 36).toUpperCase(java.util.Locale.ROOT));
             pettyCash.setCreateTime(LocalDateTime.now());
             pettyCash.setUpdateTime(LocalDateTime.now());
             pettyCashMapper.insert(pettyCash);
         } else {
             pettyCash.setUpdateTime(LocalDateTime.now());
-            pettyCashMapper.updateById(pettyCash);
+            int changed = pettyCashMapper.update(pettyCash, new LambdaQueryWrapper<PettyCash>()
+                    .eq(PettyCash::getId, pettyCash.getId())
+                    .eq(PettyCash::getUserId, userId)
+                    .eq(PettyCash::getStatus, 0));
+            if (changed != 1) throw new BusinessException("只能修改本人尚未提交的草稿");
         }
         
         return pettyCash.getId();
@@ -74,7 +79,8 @@ public class PettyCashServiceImpl implements PettyCashService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void submitApply(Long id) {
-        PettyCash pettyCash = pettyCashMapper.selectById(id);
+        PettyCash pettyCash = pettyCashMapper.selectOne(new LambdaQueryWrapper<PettyCash>()
+                .eq(PettyCash::getId, id).last("FOR UPDATE"));
         
         if (pettyCash == null) {
             throw new BusinessException("申请不存在");
@@ -89,6 +95,10 @@ public class PettyCashServiceImpl implements PettyCashService {
             throw new BusinessException("只有草稿状态才能提交");
         }
         
+        if (pettyCash.getAmount() == null || pettyCash.getAmount().signum() <= 0) {
+            throw new BusinessException("申请金额必须大于零");
+        }
+
         // 启动工作流（如果失败，事务会自动回滚）
         try {
             String processKey = "pettyCashProcess"; // 备用金申请流程定义KEY
@@ -106,71 +116,40 @@ public class PettyCashServiceImpl implements PettyCashService {
     }
     
     @Override
-    public IPage<PettyCash> getMyApplyList(Page<PettyCash> page, Integer status) {
+    public IPage<PettyCash> getMyApplyList(Page<PettyCash> page, Integer status, String keyword) {
         Long userId = StpUtil.getLoginIdAsLong();
         LambdaQueryWrapper<PettyCash> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(PettyCash::getUserId, userId);
         if (status != null) {
             wrapper.eq(PettyCash::getStatus, status);
         }
-        wrapper.orderByDesc(PettyCash::getCreateTime);
+        if (org.springframework.util.StringUtils.hasText(keyword)) {
+            String term = keyword.trim();
+            wrapper.and(q -> q.like(PettyCash::getApplyNo, term)
+                    .or().like(PettyCash::getReason, term));
+        }
+        wrapper.orderByDesc(PettyCash::getCreateTime, PettyCash::getId);
         return pettyCashMapper.selectPage(page, wrapper);
     }
     
     @Override
-    public IPage<com.approval.vo.TaskVO> getTodoList(Page<PettyCash> page) {
-        // 查询当前用户的待办任务
-        Long userId = StpUtil.getLoginIdAsLong();
-        
-        // 调用工作流服务获取待办任务
-        Page<com.approval.vo.TaskVO> taskPage = workflowService.getUserTasks(userId, 
-                (int) page.getCurrent(), 
-                (int) page.getSize());
-        
-        // 过滤出备用金申请的任务
-        java.util.List<com.approval.vo.TaskVO> pettyCashTasks = taskPage.getRecords().stream()
-                .filter(task -> "petty_cash".equals(task.getBusinessType()))
-                .collect(java.util.stream.Collectors.toList());
-        
-        // 构建返回结果
-        Page<com.approval.vo.TaskVO> resultPage = new Page<>(page.getCurrent(), page.getSize());
-        resultPage.setRecords(pettyCashTasks);
-        resultPage.setTotal(pettyCashTasks.size());
-        
-        return resultPage;
+    public IPage<TaskVO> getTodoList(Page<PettyCash> page) {
+        return workflowService.getUserTasks(StpUtil.getLoginIdAsLong(),
+                (int) page.getCurrent(), (int) page.getSize(), "pettyCashProcess");
     }
-    
+
     @Override
-    public IPage<com.approval.vo.TaskVO> getDoneList(Page<PettyCash> page) {
-        // 查询当前用户的已办任务
-        Long userId = StpUtil.getLoginIdAsLong();
-        
-        // 调用工作流服务获取已办任务
-        Page<com.approval.vo.TaskVO> taskPage = workflowService.getUserHistoryTasks(userId, 
-                (int) page.getCurrent(), 
-                (int) page.getSize());
-        
-        // 过滤出备用金申请的任务
-        java.util.List<com.approval.vo.TaskVO> pettyCashTasks = taskPage.getRecords().stream()
-                .filter(task -> "petty_cash".equals(task.getBusinessType()))
-                .collect(java.util.stream.Collectors.toList());
-
-        //审批结果赋值
-        pettyCashTasks.forEach(task -> {task.setStatus(pettyCashMapper.selectById(task.getId()).getStatus());});
-
-        //每个审批人的审批时间
-        pettyCashTasks.forEach(task -> {task.setApproveTime(approvalOpinionMapper.selectOne(new QueryWrapper<ApprovalOpinion>().eq("task_id", task.getTaskId())).getCreateTime());});
-        // 构建返回结果
-        Page<com.approval.vo.TaskVO> resultPage = new Page<>(page.getCurrent(), page.getSize());
-        resultPage.setRecords(pettyCashTasks);
-        resultPage.setTotal(pettyCashTasks.size());
-        
-        return resultPage;
+    public IPage<TaskVO> getDoneList(Page<PettyCash> page) {
+        return workflowService.getUserHistoryTasks(StpUtil.getLoginIdAsLong(),
+                (int) page.getCurrent(), (int) page.getSize(), "pettyCashProcess");
     }
-    
+
     @Override
     public PettyCash getDetail(Long id) {
-        return pettyCashMapper.selectById(id);
+        PettyCash cash = pettyCashMapper.selectById(id);
+        if (cash == null) throw new BusinessException("申请不存在");
+        access.requireReader(cash.getUserId(), cash.getProcessInstanceId());
+        return cash;
     }
     
     @Override
@@ -181,7 +160,7 @@ public class PettyCashServiceImpl implements PettyCashService {
             throw new BusinessException("申请不存在");
         }
         
-        // 转换为VO
+        access.requireReader(pettyCash.getUserId(), pettyCash.getProcessInstanceId());
         PettyCashVO vo = new PettyCashVO();
         BeanUtils.copyProperties(pettyCash, vo);
         
@@ -199,19 +178,12 @@ public class PettyCashServiceImpl implements PettyCashService {
             }
         }
 
-        String roleName = roleMapper.selectRolesByUserId(StpUtil.getLoginIdAsLong()).get(0).getRoleName();
-        if ("普通员工".equals(roleName)) {
-            //普通员工不对审批时间做处理
-        }else {
-            //审批时间处理
-            LocalDateTime approvalTime = approvalOpinionMapper.selectOne(new QueryWrapper<ApprovalOpinion>()
-                    .eq("business_id", vo.getId())
-                    .eq("business_type", "petty_cash")
-                    .eq("approver_id", StpUtil.getLoginIdAsLong())).getCreateTime();
-            //createTime被占用，用updateTime接收审批时间
-            vo.setUpdateTime(approvalTime);
-        }
-
+        ApprovalOpinion latest = approvalOpinionMapper.selectOne(new LambdaQueryWrapper<ApprovalOpinion>()
+                .eq(ApprovalOpinion::getBusinessId, id)
+                .eq(ApprovalOpinion::getBusinessType, "petty_cash")
+                .eq(ApprovalOpinion::getApproverId, StpUtil.getLoginIdAsLong())
+                .orderByDesc(ApprovalOpinion::getCreateTime).last("LIMIT 1"));
+        vo.setUpdateTime(latest == null ? null : latest.getCreateTime());
         return vo;
     }
     
@@ -225,7 +197,7 @@ public class PettyCashServiceImpl implements PettyCashService {
         
         try {
             // 调用工作流服务完成任务
-            workflowService.completeTask(taskId, opinion, true);
+            workflowService.completeTask(taskId, opinion, true, "pettyCashProcess");
         } catch (Exception e) {
             throw new BusinessException("审批失败：" + e.getMessage());
         }
@@ -241,7 +213,7 @@ public class PettyCashServiceImpl implements PettyCashService {
         
         try {
             // 调用工作流服务完成任务（驳回）
-            workflowService.completeTask(taskId, opinion, false);
+            workflowService.completeTask(taskId, opinion, false, "pettyCashProcess");
         } catch (Exception e) {
             throw new BusinessException("驳回失败：" + e.getMessage());
         }
@@ -249,7 +221,9 @@ public class PettyCashServiceImpl implements PettyCashService {
     
     @Override
     public List<com.approval.entity.ApprovalOpinion> getApprovalHistory(Long id) {
-        // 查询审批意见列表
+        PettyCash application = pettyCashMapper.selectById(id);
+        if (application == null) throw new BusinessException("申请不存在");
+        access.requireReader(application.getUserId(), application.getProcessInstanceId());
         com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<com.approval.entity.ApprovalOpinion> wrapper = 
             new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<>();
         wrapper.eq(com.approval.entity.ApprovalOpinion::getBusinessId, id)

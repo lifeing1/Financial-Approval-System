@@ -149,3 +149,4 @@ export function getProcessVersions(processKey) {
     method: 'get'
   })
 }
+export const getPendingCounts = () => request.get('/workflow/pending-counts')
